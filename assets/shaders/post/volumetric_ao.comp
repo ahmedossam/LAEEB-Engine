@@ -1,0 +1,7 @@
+#version 450
+layout(local_size_x=8,local_size_y=8,local_size_z=8) in;
+layout(r16f,binding=0) uniform readonly image3D densityField;
+layout(r16f,binding=1) uniform writeonly image3D aoField;
+layout(push_constant) uniform AOParams { ivec3 resolution; float densityScale; float radius; float step; } params;
+float densityAt(ivec3 p){ p=clamp(p,ivec3(0),params.resolution-1); return imageLoad(densityField,p).r*params.densityScale; }
+void main(){ ivec3 c=ivec3(gl_GlobalInvocationID.xyz); if(any(greaterThanEqual(c,params.resolution)))return; float occ=0.0; float weight=0.0; const ivec3 dirs[6]=ivec3[6](ivec3(1,0,0),ivec3(-1,0,0),ivec3(0,1,0),ivec3(0,-1,0),ivec3(0,0,1),ivec3(0,0,-1)); for(int i=0;i<6;i++){ float d=densityAt(c+ivec3(vec3(dirs[i])*params.radius)); occ+=1.0-exp(-d*params.step); weight+=1.0; } float ao=exp(-occ/max(weight,1.0)); imageStore(aoField,c,vec4(ao)); }

@@ -1,0 +1,47 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+
+layout(r16f, binding = 0) uniform image3D densityField;
+layout(r16f, binding = 1) uniform image3D temperatureField;
+layout(r16f, binding = 2) uniform image3D fuelField;
+layout(rgba16f, binding = 3) uniform image3D velocityField;
+
+layout(push_constant) uniform PyroParams {
+    float dt;
+    float buoyancy;
+    float dissipation;
+    float ignitionTemperature;
+    ivec3 resolution;
+} params;
+
+void main() {
+    ivec3 cell = ivec3(gl_GlobalInvocationID.xyz);
+    if (any(greaterThanEqual(cell, params.resolution))) {
+        return;
+    }
+
+    vec4 velocity = imageLoad(velocityField, cell);
+    float density = imageLoad(densityField, cell).r;
+    float temperature = imageLoad(temperatureField, cell).r;
+    float fuel = imageLoad(fuelField, cell).r;
+
+    velocity.y += (temperature * params.buoyancy - density * 0.05) * params.dt;
+
+    float dissipation = exp(-params.dissipation * params.dt);
+    density *= dissipation;
+    temperature *= dissipation;
+    fuel *= dissipation;
+
+    if (temperature > params.ignitionTemperature && fuel > 0.0) {
+        float burn = min(fuel, temperature * 0.1 * params.dt);
+        fuel -= burn;
+        temperature += burn * 2.0;
+        density += burn * 0.25;
+    }
+
+    imageStore(velocityField, cell, velocity);
+    imageStore(densityField, cell, vec4(density));
+    imageStore(temperatureField, cell, vec4(temperature));
+    imageStore(fuelField, cell, vec4(fuel));
+}

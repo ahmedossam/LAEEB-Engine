@@ -1,0 +1,64 @@
+{
+    "Scene": "DefaultScene",
+    "Entities": [
+        {
+            "ID": 1001,
+            "Tag": "MainCamera",
+            "Transform": {
+                "Translation": [0.0, 1.5, 5.0],
+                "Rotation": [0.0, 0.0, 0.0],
+                "Scale": [1.0, 1.0, 1.0]
+            },
+            "Camera": {
+                "FOV": 60.0,
+                "NearClip": 0.1,
+                "FarClip": 1000.0,
+                "AspectRatio": 1.777,
+                "Primary": true
+            }
+        },
+        {
+            "ID": 1002,
+            "Tag": "SunLight",
+            "Transform": {
+                "Translation": [5.0, 10.0, 5.0],
+                "Rotation": [-45.0, 30.0, 0.0],
+                "Scale": [1.0, 1.0, 1.0]
+            },
+            "Light": {
+                "Type": 0,
+                "Color": [1.0, 0.95, 0.8],
+                "Intensity": 2.5,
+                "Range": 50.0
+            }
+        },
+        {
+            "ID": 1003,
+            "Tag": "OrangeCube",
+            "Transform": {
+                "Translation": [0.0, 0.5, 0.0],
+                "Rotation": [0.0, 25.0, 0.0],
+                "Scale": [1.0, 1.0, 1.0]
+            },
+            "MeshRenderer": {
+                "MeshPath": "cube",
+                "MaterialPath": "",
+                "CastShadows": true
+            }
+        },
+        {
+            "ID": 1004,
+            "Tag": "CyanSphere",
+            "Transform": {
+                "Translation": [2.5, 0.5, 0.0],
+                "Rotation": [0.0, 0.0, 0.0],
+                "Scale": [1.0, 1.0, 1.0]
+            },
+            "MeshRenderer": {
+                "MeshPath": "sphere",
+                "MaterialPath": "",
+                "CastShadows": true
+            }
+        }
+    ]
+}

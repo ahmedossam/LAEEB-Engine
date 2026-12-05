@@ -1,0 +1,11 @@
+#version 450
+layout(local_size_x=256) in;
+struct Particle { vec4 position; vec4 velocity; vec4 life; };
+layout(std430,binding=0) readonly buffer Particles { Particle particles[]; };
+layout(std430,binding=1) buffer VisibleIds { uint visibleIds[]; };
+layout(std430,binding=2) buffer VisibleCount { uint visibleCount; };
+layout(set=0,binding=3) uniform sampler2D hizDepth;
+layout(push_constant) uniform CullParams { mat4 viewProjection; vec3 cameraPosition; float radius; uint particleCount; uint width; uint height; float depthBias; } params;
+bool insideFrustum(vec3 p){ vec4 q=params.viewProjection*vec4(p,1.0); if(q.w<=0.0)return false; vec3 n=q.xyz/q.w; return all(greaterThanEqual(n,vec3(-1.0-params.radius)))&&all(lessThanEqual(n,vec3(1.0+params.radius))); }
+bool visibleByHiZ(vec3 p){ vec4 q=params.viewProjection*vec4(p,1.0); if(q.w<=0.0)return false; vec2 uv=q.xy/q.w*0.5+0.5; if(any(lessThan(uv,vec2(0)))||any(greaterThan(uv,vec2(1))))return true; float sceneDepth=textureLod(hizDepth,uv,0.0).r; float particleDepth=q.z/q.w; return particleDepth<=sceneDepth+params.depthBias; }
+void main(){ uint id=gl_GlobalInvocationID.x; if(id>=params.particleCount)return; vec3 p=particles[id].position.xyz; if(!insideFrustum(p)||!visibleByHiZ(p))return; uint dst=atomicAdd(visibleCount,1u); visibleIds[dst]=id; }

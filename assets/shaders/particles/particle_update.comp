@@ -1,0 +1,32 @@
+#version 450
+
+layout(local_size_x = 256) in;
+
+struct Particle {
+    vec4 position;
+    vec4 velocity;
+    vec4 life; // x = remaining lifetime, y = maximum lifetime
+};
+
+layout(std430, binding = 0) buffer Particles {
+    Particle particles[];
+};
+
+layout(push_constant) uniform SimulationParams {
+    float dt;
+    vec3 acceleration;
+    uint particleCount;
+} params;
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= params.particleCount) {
+        return;
+    }
+
+    Particle particle = particles[id];
+    particle.velocity.xyz += params.acceleration * params.dt;
+    particle.position.xyz += particle.velocity.xyz * params.dt;
+    particle.life.x -= params.dt;
+    particles[id] = particle;
+}

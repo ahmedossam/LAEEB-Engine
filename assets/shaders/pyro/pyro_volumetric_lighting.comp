@@ -1,0 +1,32 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+
+layout(r16f, binding = 0) uniform readonly image3D densityField;
+layout(r16f, binding = 1) uniform readonly image3D temperatureField;
+layout(rgba16f, binding = 2) uniform writeonly image3D lightingField;
+layout(set = 1, binding = 0) uniform sampler3D shadowVolume;
+
+layout(push_constant) uniform LightingParams {
+    vec3 lightDirection;
+    float lightIntensity;
+    vec3 lightColor;
+    float scattering;
+    ivec3 resolution;
+} params;
+
+void main() {
+    ivec3 cell = ivec3(gl_GlobalInvocationID.xyz);
+    if (any(greaterThanEqual(cell, params.resolution))) return;
+
+    vec3 uvw = (vec3(cell) + vec3(0.5)) / vec3(params.resolution);
+    float density = imageLoad(densityField, cell).r;
+    float temperature = imageLoad(temperatureField, cell).r;
+    float shadow = texture(shadowVolume, uvw).r;
+
+    float phase = 0.5 + 0.5 * dot(normalize(params.lightDirection), vec3(0.0, 1.0, 0.0));
+    float emission = temperature * temperature * 0.02;
+    float inScattering = density * params.scattering * phase * shadow * params.lightIntensity;
+    vec3 lighting = params.lightColor * (emission + inScattering);
+    imageStore(lightingField, cell, vec4(lighting, density));
+}

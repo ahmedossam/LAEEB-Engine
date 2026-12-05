@@ -1,0 +1,19 @@
+#version 450
+layout(local_size_x=512) in;
+layout(std430,binding=0) readonly buffer Counts { uint counts[]; };
+layout(std430,binding=1) buffer Offsets { uint offsets[]; };
+layout(push_constant) uniform ScanParams { uint elementCount; } params;
+shared uint scratch[1024];
+void main(){
+    uint tid=gl_LocalInvocationID.x;
+    uint a=tid*2u; uint b=a+1u;
+    scratch[a]=(a<params.elementCount)?counts[a]:0u;
+    scratch[b]=(b<params.elementCount)?counts[b]:0u;
+    barrier();
+    for(uint offset=1u;offset<1024u;offset<<=1u){ uint idx=(tid+1u)*offset*2u-1u; if(idx<1024u)scratch[idx]+=scratch[idx-offset]; barrier(); }
+    if(tid==0u)scratch[1023]=0u;
+    barrier();
+    for(uint offset=512u;offset>0u;offset>>=1u){ uint idx=(tid+1u)*offset*2u-1u; if(idx<1024u){ uint left=scratch[idx-offset]; uint total=scratch[idx]; scratch[idx-offset]=total; scratch[idx]+=left; } barrier(); }
+    if(a<params.elementCount)offsets[a]=scratch[a];
+    if(b<params.elementCount)offsets[b]=scratch[b];
+}

@@ -1,0 +1,12 @@
+flowchart LR
+    A[Engine Loop] --> B[Fixed Simulation Clock]
+    B --> C[GPU Particle Compute]
+    B --> D[Pyro CPU Reference / GPU Compute]
+    C --> E[Particle Storage Buffer]
+    D --> F[3D Density Temperature Fuel Images]
+    E --> G[Vulkan Graphics Pipeline]
+    F --> H[Pyro Ray Marching Pipeline]
+    G --> I[Render Pass]
+    H --> I
+    I --> J[Swapchain Framebuffer]
+    J --> K[Acquire / Submit / Present]

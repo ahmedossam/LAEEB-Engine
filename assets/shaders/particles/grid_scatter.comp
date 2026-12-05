@@ -1,0 +1,10 @@
+#version 450
+layout(local_size_x = 256) in;
+struct Particle { vec4 position; vec4 velocity; vec4 life; };
+layout(std430,binding=0) readonly buffer Particles { Particle particles[]; };
+layout(std430,binding=1) readonly buffer ParticleCells { uint particleCells[]; };
+layout(std430,binding=2) readonly buffer CellOffsets { uint offsets[]; };
+layout(std430,binding=3) buffer CellWriteHeads { uint heads[]; };
+layout(std430,binding=4) buffer SortedParticles { uint sortedParticleIds[]; };
+layout(push_constant) uniform GridParams { uint particleCount; } params;
+void main(){ uint id=gl_GlobalInvocationID.x; if(id>=params.particleCount)return; uint cell=particleCells[id]; uint dst=offsets[cell]+atomicAdd(heads[cell],1); sortedParticleIds[dst]=id; }

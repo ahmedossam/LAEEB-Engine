@@ -1,0 +1,40 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+
+layout(r16f, binding = 0) uniform readonly image3D densitySource;
+layout(r16f, binding = 1) uniform writeonly image3D densityDestination;
+layout(r16f, binding = 2) uniform readonly image3D temperatureSource;
+layout(r16f, binding = 3) uniform writeonly image3D temperatureDestination;
+layout(r16f, binding = 4) uniform readonly image3D fuelSource;
+layout(r16f, binding = 5) uniform writeonly image3D fuelDestination;
+layout(rgba16f, binding = 6) uniform readonly image3D velocityField;
+
+layout(push_constant) uniform AdvectionParams {
+    float dt;
+    vec3 cellSize;
+    ivec3 resolution;
+} params;
+
+ivec3 clampCell(ivec3 cell) {
+    return clamp(cell, ivec3(0), params.resolution - ivec3(1));
+}
+
+void main() {
+    ivec3 cell = ivec3(gl_GlobalInvocationID.xyz);
+    if (any(greaterThanEqual(cell, params.resolution))) {
+        return;
+    }
+
+    vec3 position = (vec3(cell) + vec3(0.5)) * params.cellSize;
+    vec3 velocity = imageLoad(velocityField, cell).xyz;
+    ivec3 previousCell = clampCell(ivec3(floor((position - velocity * params.dt) / params.cellSize)));
+
+    float density = imageLoad(densitySource, previousCell).r;
+    float temperature = imageLoad(temperatureSource, previousCell).r;
+    float fuel = imageLoad(fuelSource, previousCell).r;
+
+    imageStore(densityDestination, cell, vec4(density));
+    imageStore(temperatureDestination, cell, vec4(temperature));
+    imageStore(fuelDestination, cell, vec4(fuel));
+}

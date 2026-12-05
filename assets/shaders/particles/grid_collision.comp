@@ -1,0 +1,12 @@
+#version 450
+layout(local_size_x=256) in;
+struct Particle { vec4 position; vec4 velocity; vec4 life; };
+layout(std430,binding=0) buffer Particles { Particle particles[]; };
+layout(std430,binding=1) readonly buffer CellOffsets { uint offsets[]; };
+layout(std430,binding=2) readonly buffer SortedIds { uint ids[]; };
+layout(std430,binding=3) readonly buffer Colliders { vec4 colliderData[]; };
+layout(std430,binding=4) buffer CandidateCount { uint count; };
+layout(std430,binding=5) buffer CandidatePairs { uvec2 pairs[]; };
+layout(push_constant) uniform Params { uint particleCount; uint colliderCount; uvec3 gridResolution; float cellSize; vec3 gridOrigin; float dt; float restitution; float friction; } params;
+uint flatten(uvec3 c){return c.x+params.gridResolution.x*(c.y+params.gridResolution.y*c.z);}
+void main(){uint pid=gl_GlobalInvocationID.x;if(pid>=params.particleCount)return;vec3 p=particles[pid].position.xyz;ivec3 base=ivec3(floor((p-params.gridOrigin)/params.cellSize));for(int z=-1;z<=1;++z)for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){ivec3 ci=base+ivec3(x,y,z);if(any(lessThan(ci,ivec3(0)))||any(greaterThanEqual(ci,ivec3(params.gridResolution))))continue;uint cell=flatten(uvec3(ci));uint begin=offsets[cell];uint end=offsets[cell+1u];for(uint k=begin;k<end;++k){uint collider=ids[k];if(collider>=params.colliderCount)continue;uint dst=atomicAdd(count,1u);if(dst<pairs.length())pairs[dst]=uvec2(pid,collider);}}}

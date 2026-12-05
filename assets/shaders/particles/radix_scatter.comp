@@ -1,0 +1,10 @@
+#version 450
+layout(local_size_x=256) in;
+layout(std430,binding=0) readonly buffer Keys { uint keys[]; };
+layout(std430,binding=1) readonly buffer Values { uint values[]; };
+layout(std430,binding=2) readonly buffer BinOffsets { uint offsets[]; };
+layout(std430,binding=3) buffer BinHeads { uint heads[]; };
+layout(std430,binding=4) buffer OutKeys { uint outKeys[]; };
+layout(std430,binding=5) buffer OutValues { uint outValues[]; };
+layout(push_constant) uniform Params { uint count; uint shift; } params;
+void main(){ uint id=gl_GlobalInvocationID.x; if(id>=params.count)return; uint digit=(keys[id]>>params.shift)&15u; uint dst=offsets[digit]+atomicAdd(heads[digit],1u); outKeys[dst]=keys[id]; outValues[dst]=values[id]; }

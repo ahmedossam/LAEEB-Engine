@@ -1,0 +1,83 @@
+#version 450
+
+layout(local_size_x = 256) in;
+
+struct Particle {
+    vec4 position;
+    vec4 velocity;
+    vec4 life;
+};
+
+struct Collider {
+    vec4 data0; // xyz = center/normal, w = radius or half extent x
+    vec4 data1; // xyz = half extents for box, w = restitution
+    vec4 data2; // xyz = friction, type in w: 0 plane, 1 sphere, 2 box
+};
+
+layout(std430, binding = 0) buffer Particles { Particle particles[]; } particleBuffer;
+layout(std430, binding = 1) readonly buffer Colliders { Collider colliders[]; } colliderBuffer;
+
+layout(push_constant) uniform CollisionParams {
+    float dt;
+    uint particleCount;
+    uint colliderCount;
+    float particleRadius;
+} params;
+
+void resolvePlane(inout Particle p, Collider c) {
+    vec3 normal = normalize(c.data0.xyz);
+    float signedDistance = dot(p.position.xyz - c.data0.xyz, normal);
+    if (signedDistance < params.particleRadius) {
+        p.position.xyz += normal * (params.particleRadius - signedDistance);
+        float normalVelocity = dot(p.velocity.xyz, normal);
+        if (normalVelocity < 0.0) {
+            float restitution = clamp(c.data1.w, 0.0, 1.0);
+            p.velocity.xyz -= (1.0 + restitution) * normalVelocity * normal;
+            p.velocity.xyz *= max(0.0, 1.0 - c.data2.x * params.dt);
+        }
+    }
+}
+
+void resolveSphere(inout Particle p, Collider c) {
+    vec3 delta = p.position.xyz - c.data0.xyz;
+    float distanceToCenter = length(delta);
+    float targetDistance = c.data0.w + params.particleRadius;
+    if (distanceToCenter < targetDistance && distanceToCenter > 0.0001) {
+        vec3 normal = delta / distanceToCenter;
+        p.position.xyz = c.data0.xyz + normal * targetDistance;
+        float normalVelocity = dot(p.velocity.xyz, normal);
+        if (normalVelocity < 0.0) {
+            p.velocity.xyz -= (1.0 + clamp(c.data1.w, 0.0, 1.0)) * normalVelocity * normal;
+            p.velocity.xyz *= max(0.0, 1.0 - c.data2.x * params.dt);
+        }
+    }
+}
+
+void resolveBox(inout Particle p, Collider c) {
+    vec3 local = p.position.xyz - c.data0.xyz;
+    vec3 extents = c.data1.xyz + vec3(params.particleRadius);
+    if (all(lessThan(abs(local), extents))) {
+        vec3 penetration = extents - abs(local);
+        vec3 normal;
+        if (penetration.x < penetration.y && penetration.x < penetration.z) normal = vec3(sign(local.x), 0.0, 0.0);
+        else if (penetration.y < penetration.z) normal = vec3(0.0, sign(local.y), 0.0);
+        else normal = vec3(0.0, 0.0, sign(local.z));
+        p.position.xyz += normal * min(penetration.x, min(penetration.y, penetration.z));
+        float normalVelocity = dot(p.velocity.xyz, normal);
+        if (normalVelocity < 0.0) p.velocity.xyz -= (1.0 + clamp(c.data1.w, 0.0, 1.0)) * normalVelocity * normal;
+    }
+}
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= params.particleCount) return;
+    Particle particle = particleBuffer.particles[id];
+    for (uint collider = 0; collider < params.colliderCount; ++collider) {
+        Collider shape = colliderBuffer.colliders[collider];
+        uint type = uint(shape.data2.w + 0.5);
+        if (type == 0u) resolvePlane(particle, shape);
+        else if (type == 1u) resolveSphere(particle, shape);
+        else if (type == 2u) resolveBox(particle, shape);
+    }
+    particleBuffer.particles[id] = particle;
+}

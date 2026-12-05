@@ -1,0 +1,8 @@
+#version 450
+layout(local_size_x=512) in;
+layout(std430,binding=0) readonly buffer Input { uint inputValues[]; };
+layout(std430,binding=1) buffer Output { uint outputValues[]; };
+layout(std430,binding=2) buffer BlockSums { uint blockSums[]; };
+layout(push_constant) uniform Params { uint count; } params;
+shared uint scratch[1024];
+void main(){ uint tid=gl_LocalInvocationID.x; uint base=gl_WorkGroupID.x*1024u; uint a=base+tid*2u; uint b=a+1u; scratch[tid*2u]=(a<params.count)?inputValues[a]:0u; scratch[tid*2u+1u]=(b<params.count)?inputValues[b]:0u; barrier(); for(uint off=1u;off<1024u;off<<=1u){uint idx=(tid+1u)*off*2u-1u;if(idx<1024u)scratch[idx]+=scratch[idx-off];barrier();} if(tid==0u){blockSums[gl_WorkGroupID.x]=scratch[1023];scratch[1023]=0u;} barrier(); for(uint off=512u;off>0u;off>>=1u){uint idx=(tid+1u)*off*2u-1u;if(idx<1024u){uint left=scratch[idx-off];uint total=scratch[idx];scratch[idx-off]=total;scratch[idx]+=left;}barrier();} if(a<params.count)outputValues[a]=scratch[tid*2u];if(b<params.count)outputValues[b]=scratch[tid*2u+1u]; }

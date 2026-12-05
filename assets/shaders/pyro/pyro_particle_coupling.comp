@@ -1,0 +1,10 @@
+#version 450
+layout(local_size_x=256) in;
+struct Particle { vec4 position; vec4 velocity; vec4 life; };
+layout(std430,binding=0) buffer Particles { Particle particles[]; };
+layout(r16f,binding=1) uniform image3D densityField;
+layout(r16f,binding=2) uniform image3D temperatureField;
+layout(rgba16f,binding=3) uniform image3D velocityField;
+layout(push_constant) uniform Params { uint particleCount; ivec3 resolution; vec3 gridOrigin; vec3 cellSize; float dt; float particleMass; float heatTransfer; float drag; float deposition; } params;
+ivec3 cellOf(vec3 p){return clamp(ivec3(floor((p-params.gridOrigin)/params.cellSize)),ivec3(0),params.resolution-1);}
+void main(){uint id=gl_GlobalInvocationID.x;if(id>=params.particleCount)return;Particle p=particles[id];ivec3 c=cellOf(p.position.xyz);vec4 v=imageLoad(velocityField,c);float t=imageLoad(temperatureField,c).r;float d=imageLoad(densityField,c).r;float heat=t*params.heatTransfer;vec3 fluidV=v.xyz;float response=1.0-exp(-params.drag*params.dt);p.velocity.xyz=mix(p.velocity.xyz,fluidV,response);p.velocity.y+=heat*params.dt;p.position.xyz+=p.velocity.xyz*params.dt;imageStore(densityField,c,vec4(d+params.deposition*params.particleMass*params.dt));imageStore(temperatureField,c,vec4(t+heat*params.dt));imageStore(velocityField,c,vec4(mix(fluidV,p.velocity.xyz,0.1),1.0));particles[id]=p;}

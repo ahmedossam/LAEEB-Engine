@@ -1,0 +1,38 @@
+#pragma once
+
+#include "engine/simulation/HumanoidCharacter.h"
+#include "engine/simulation/MotionClip.h"
+#include <vector>
+#include <string>
+
+namespace LAEEB::Editor {
+
+class NeuralMotionPanel {
+public:
+    NeuralMotionPanel();
+
+    void OnFixedUpdate(float fixedDt);
+    void Draw();
+
+    HumanoidCharacter& GetCharacter() { return m_Character; }
+    const HumanoidCharacter& GetCharacter() const { return m_Character; }
+    bool IsVisible() const { return m_ShowHumanoid; }
+
+private:
+    HumanoidCharacter       m_Character;
+    std::vector<MotionClip> m_Clips;
+    int                     m_ActiveClipIdx = 0;
+    MotionControlMode       m_ControlMode   = MotionControlMode::PDPhysicsTracking;
+
+    bool  m_ShowHumanoid  = true;
+    bool  m_IsPlaying     = true;
+    float m_PlaybackTime  = 0.0f;
+    float m_PlaybackSpeed = 1.0f;
+    float m_PushStrength  = 180.0f;
+
+    char m_BvhPathBuf[256] = "assets/motions/walk.bvh";
+    std::string m_StatusMsg;
+    RewardBreakdown m_LastReward;
+};
+
+} // namespace LAEEB::Editor

@@ -1,0 +1,17 @@
+{
+    "LastOpenedScene": "assets/scenes/default.scene",
+    "ProjectName": "LAEEB Engine Workbench",
+    "ShowAIAssistant": true,
+    "ShowConsole": true,
+    "ShowHierarchy": true,
+    "ShowInspector": true,
+    "ShowLearningMode": true,
+    "ShowPerformance": true,
+    "ShowPyroLab": true,
+    "ShowRenderGraph": true,
+    "ShowShaderWorkbench": true,
+    "ShowStyleProfiles": true,
+    "ShowViewport": true,
+    "WindowHeight": 720,
+    "WindowWidth": 1280
+}
