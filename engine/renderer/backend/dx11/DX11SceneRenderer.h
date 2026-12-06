@@ -34,7 +34,9 @@ namespace LAEEB {
         glm::vec4 Color{ 1.0f, 1.0f, 1.0f, 1.0f };
         glm::vec4 LightDirAndIntensity{ -0.45f, -0.82f, -0.35f, 2.0f };
         glm::vec4 CameraPosAndRoughness{ 0.0f, 2.0f, 6.0f, 0.5f };
-        glm::vec4 ArtisticParams{ 1.0f, 0.0f, 0.0f, 0.0f }; // x=DensityScale, y=StyleMode, z=OutlineWidth, w=Time
+        glm::vec4 ArtisticParams{ 1.0f, 0.0f, 0.05f, 0.0f }; // x=DensityScale, y=StyleMode, z=Metallic, w=Emissive
+        glm::vec4 PointLightPosRadius{ 0.0f, 1.2f, 0.0f, 9.0f };
+        glm::vec4 PointLightColorInt{ 1.0f, 0.50f, 0.14f, 2.2f };
     };
 
     /// DirectX 11 Scene Renderer with native HLSL compilation & live hot-reload.
@@ -71,6 +73,13 @@ namespace LAEEB {
             m_LightDir       = direction;
             m_LightIntensity = intensity;
         }
+
+        void SetPointLight(const glm::vec3& pos, float radius, const glm::vec3& color, float intensity) {
+            m_PointLightPosRadius = glm::vec4(pos, radius);
+            m_PointLightColorInt  = glm::vec4(color, intensity);
+        }
+
+        bool HasMesh(const std::string& name) const { return m_Meshes.find(name) != m_Meshes.end(); }
 
         void SetCameraPosition(const glm::vec3& pos) { m_CameraPos = pos; }
         void SetWireframe(bool wireframe)            { m_Wireframe = wireframe; }
@@ -116,6 +125,8 @@ namespace LAEEB {
 
         glm::vec3 m_LightDir       { -0.45f, -0.82f, -0.35f };
         glm::vec3 m_CameraPos      { 0.0f, 2.0f, 6.0f };
+        glm::vec4 m_PointLightPosRadius { 0.0f, 1.2f, 0.0f, 9.0f };
+        glm::vec4 m_PointLightColorInt  { 1.0f, 0.50f, 0.14f, 2.2f };
         float     m_DensityScale   = 1.0f;
         float     m_LightIntensity = 2.0f;
         float     m_Roughness      = 0.5f;

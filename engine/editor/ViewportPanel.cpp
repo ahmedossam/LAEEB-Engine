@@ -46,6 +46,23 @@ void ViewportPanel::OnRender(ID3D11DeviceContext* ctx, float elapsedTime) {
         }
     }
 
+    // Dynamic flickering Fire Point Light emitted from active PyroCloudVolume!
+    if (m_EcsScene) {
+        auto& reg = m_EcsScene->GetRegistry();
+        if (auto* pyroPool = reg.GetPool<PyroVolumeComponent>()) {
+            for (auto& [id, pvc] : *pyroPool) {
+                glm::vec3 firePos = (pvc.BoxMin + pvc.BoxMax) * 0.5f;
+                if (reg.Has<TransformComponent>(id)) {
+                    firePos += reg.Get<TransformComponent>(id).Translation;
+                }
+                firePos.y = pvc.BoxMin.y + (pvc.BoxMax.y - pvc.BoxMin.y) * 0.35f;
+                float flicker = 1.9f + 0.45f * std::sin(elapsedTime * 11.3f) * std::cos(elapsedTime * 7.1f);
+                m_Scene->SetPointLight(firePos, 9.5f, { 1.0f, 0.48f, 0.12f }, flicker * pvc.TemperatureScale);
+                break;
+            }
+        }
+    }
+
     // --- 1. Directional 2048x2048 Shadow Depth Pass ---
     m_Scene->BeginShadowPass();
     if (m_EcsScene) {
@@ -108,6 +125,11 @@ void ViewportPanel::OnRender(ID3D11DeviceContext* ctx, float elapsedTime) {
                 } else if (meshKey == "builtin://grid" || meshKey == "grid") {
                     meshKey = "grid";
                     color = { 0.35f, 0.35f, 0.38f, 1.0f };
+                }
+
+                // Per-entity MaterialComponent override
+                if (reg.Has<MaterialComponent>(id)) {
+                    color = reg.Get<MaterialComponent>(id).AlbedoColor;
                 }
 
                 m_Scene->Draw(meshKey, model, color, viewProj, elapsedTime);
@@ -250,6 +272,18 @@ void ViewportPanel::DrawUI() {
     }
 
     if (m_Scene) {
+        // Gizmo mode quick-switcher (W = Move, E = Rotate, R = Scale)
+        auto gizBtn = [&](const char* lbl, int mode) {
+            bool act = (m_GizmoMode == mode);
+            ImGui::PushStyleColor(ImGuiCol_Button, act ? ImVec4(0.18f, 0.56f, 0.78f, 1.0f) : ImVec4(0.14f, 0.16f, 0.20f, 1.0f));
+            if (ImGui::SmallButton(lbl)) m_GizmoMode = mode;
+            ImGui::PopStyleColor();
+        };
+        gizBtn("Move", 0); ImGui::SameLine(0.0f, 3.0f);
+        gizBtn("Rot",  1); ImGui::SameLine(0.0f, 3.0f);
+        gizBtn("Scl",  2); ImGui::SameLine();
+        ImGui::TextDisabled("|"); ImGui::SameLine();
+
         bool wf = m_Scene->IsWireframe();
         if (ImGui::Checkbox("Wireframe", &wf)) {
             m_Scene->SetWireframe(wf);
@@ -287,7 +321,14 @@ void ViewportPanel::DrawUI() {
             avail
         );
 
-        // --- Interactive 3D Translation Gizmo for Selected Entity ---
+        // Keyboard shortcuts for Gizmo mode when editing (W=Move, E=Rotate, R=Scale)
+        if (m_Hovered && (!m_Game || !m_Game->IsActive())) {
+            if (ImGui::IsKeyPressed(ImGuiKey_W)) m_GizmoMode = 0;
+            if (ImGui::IsKeyPressed(ImGuiKey_E)) m_GizmoMode = 1;
+            if (ImGui::IsKeyPressed(ImGuiKey_R)) m_GizmoMode = 2;
+        }
+
+        // --- Interactive 3D Move / Rotate / Scale Gizmo for Selected Entity ---
         if (m_EcsScene && m_SelectedEntity != NullEntity && m_Camera && (!m_Game || !m_Game->IsActive())) {
             auto& reg = m_EcsScene->GetRegistry();
             if (reg.Has<TransformComponent>(m_SelectedEntity)) {
@@ -319,13 +360,17 @@ void ViewportPanel::DrawUI() {
                         if (!project(tc.Translation + axes[a] * 1.15f, tip2D)) continue;
 
                         float distTip = std::hypot(mouse.x - tip2D.x, mouse.y - tip2D.y);
-                        if (m_GizmoDragAxis < 0 && distTip < 14.0f && ImGui::IsMouseClicked(0)) {
+                        if (m_GizmoDragAxis < 0 && distTip < 15.0f && ImGui::IsMouseClicked(0)) {
                             m_GizmoDragAxis = a;
                         }
 
                         bool active = (m_GizmoDragAxis == a);
                         dl->AddLine(origin2D, tip2D, cols[a], active ? 4.0f : 2.6f);
-                        dl->AddCircleFilled(tip2D, active ? 7.5f : 5.5f, cols[a]);
+                        if (m_GizmoMode == 2) {
+                            dl->AddRectFilled(ImVec2(tip2D.x - 5.0f, tip2D.y - 5.0f), ImVec2(tip2D.x + 5.0f, tip2D.y + 5.0f), cols[a]);
+                        } else {
+                            dl->AddCircleFilled(tip2D, active ? 7.5f : 5.5f, cols[a]);
+                        }
                         dl->AddText(ImVec2(tip2D.x + 8.0f, tip2D.y - 8.0f), cols[a], names[a]);
 
                         if (active && ImGui::IsMouseDragging(0)) {
@@ -333,11 +378,56 @@ void ViewportPanel::DrawUI() {
                             ImVec2 axis2D(tip2D.x - origin2D.x, tip2D.y - origin2D.y);
                             float axisLen = std::max(std::hypot(axis2D.x, axis2D.y), 10.0f);
                             float projMove = (delta.x * axis2D.x + delta.y * axis2D.y) / (axisLen * axisLen);
-                            tc.Translation += axes[a] * (projMove * 1.15f);
+                            if (m_GizmoMode == 0) {
+                                tc.Translation += axes[a] * (projMove * 1.15f);
+                            } else if (m_GizmoMode == 1) {
+                                tc.Rotation += axes[a] * (delta.x * 0.6f);
+                            } else if (m_GizmoMode == 2) {
+                                tc.Scale = glm::max(tc.Scale + axes[a] * (projMove * 1.0f), glm::vec3(0.1f));
+                            }
                         }
                     }
                     dl->AddCircleFilled(origin2D, 4.5f, IM_COL32(255, 255, 255, 230));
                 }
+            }
+        }
+
+        // --- Viewport Click-to-Select (3D Ray-Sphere Picking) ---
+        if (m_Hovered && m_GizmoDragAxis < 0 && ImGui::IsMouseClicked(0) && !ImGui::IsMouseDragging(0)
+            && m_EcsScene && m_Camera && (!m_Game || !m_Game->IsActive())) {
+            ImVec2 mouse = ImGui::GetMousePos();
+            float nx = ((mouse.x - imgPos.x) / std::max(avail.x, 1.0f)) * 2.0f - 1.0f;
+            float ny = 1.0f - ((mouse.y - imgPos.y) / std::max(avail.y, 1.0f)) * 2.0f;
+            float aspect = avail.y > 0.0f ? (avail.x / avail.y) : 1.777f;
+            glm::mat4 invVP = glm::inverse(m_Camera->GetProjectionMatrix(aspect) * m_Camera->GetViewMatrix());
+            glm::vec4 nearW = invVP * glm::vec4(nx, ny, 0.0f, 1.0f);
+            glm::vec4 farW  = invVP * glm::vec4(nx, ny, 1.0f, 1.0f);
+            nearW /= nearW.w;
+            farW  /= farW.w;
+            glm::vec3 rayO = glm::vec3(nearW);
+            glm::vec3 rayD = glm::normalize(glm::vec3(farW - nearW));
+
+            EntityID bestID = NullEntity;
+            float bestT = 1e9f;
+            auto& reg = m_EcsScene->GetRegistry();
+            if (auto* meshPool = reg.GetPool<MeshRendererComponent>()) {
+                for (auto& [id, mc] : *meshPool) {
+                    if (!reg.Has<TransformComponent>(id)) continue;
+                    const auto& tc = reg.Get<TransformComponent>(id);
+                    float rad = 0.75f * std::max({ tc.Scale.x, tc.Scale.y, tc.Scale.z });
+                    glm::vec3 oc = rayO - tc.Translation;
+                    float b = glm::dot(oc, rayD);
+                    float c = glm::dot(oc, oc) - rad * rad;
+                    float disc = b * b - c;
+                    if (disc >= 0.0f) {
+                        float t = -b - std::sqrt(disc);
+                        if (t > 0.0f && t < bestT) { bestT = t; bestID = id; }
+                    }
+                }
+            }
+            if (bestID != NullEntity) {
+                m_SelectedEntity = bestID;
+                if (m_OnEntitySelected) m_OnEntitySelected(bestID);
             }
         }
 

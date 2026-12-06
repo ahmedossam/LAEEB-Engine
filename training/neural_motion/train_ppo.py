@@ -52,6 +52,23 @@ class ValueNetwork(nn.Module):
         return self.net(obs).squeeze(-1)
 
 
+def export_to_laeeb_bin(policy: SharedMotionPolicy, output_path: Path):
+    """Exports compact float32 MLP weights ('LMLP') for zero-dependency C++ inference in LAEEB Engine."""
+    import struct
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    linear_layers = [m for m in policy.net if isinstance(m, nn.Linear)]
+    with open(output_path, "wb") as f:
+        f.write(b"LMLP")
+        f.write(struct.pack("<If", len(linear_layers), float(policy.action_scale)))
+        for layer in linear_layers:
+            w = layer.weight.detach().cpu().numpy().astype(np.float32)
+            b = layer.bias.detach().cpu().numpy().astype(np.float32)
+            f.write(struct.pack("<II", w.shape[1], w.shape[0]))
+            f.write(w.tobytes())
+            f.write(b.tobytes())
+    print(f"[LAEEB] Exported native C++ policy weights -> {output_path}")
+
+
 def export_to_onnx(policy: SharedMotionPolicy, output_path: Path):
     output_path.parent.mkdir(parents=True, exist_ok=True)
     policy.eval()
@@ -66,6 +83,7 @@ def export_to_onnx(policy: SharedMotionPolicy, output_path: Path):
         opset_version=17,
     )
     print(f"[LAEEB] Exported ONNX shared motion policy -> {output_path}")
+    export_to_laeeb_bin(policy, output_path.with_suffix(".bin"))
 
 
 def train(epochs: int, rollout_steps: int, lr: float, export_path: Path):

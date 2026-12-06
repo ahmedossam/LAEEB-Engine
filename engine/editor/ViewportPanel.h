@@ -32,6 +32,7 @@ public:
     void SetHumanoid(HumanoidCharacter* h, bool visible = true) { m_Humanoid = h; m_ShowHumanoid = visible; }
     void SetGame(PyroArenaGame* game)                 { m_Game = game; }
     void SetSelectedEntity(EntityID id)               { m_SelectedEntity = id; }
+    void SetOnEntitySelected(std::function<void(EntityID)> cb) { m_OnEntitySelected = std::move(cb); }
 
     void SetSimulationState(bool* isPlaying, std::function<void()> onStopCallback = nullptr) {
         m_IsPlaying    = isPlaying;
@@ -52,7 +53,9 @@ private:
     HumanoidCharacter*       m_Humanoid     = nullptr;
     PyroArenaGame*           m_Game         = nullptr;
     EntityID                 m_SelectedEntity = NullEntity;
+    int                      m_GizmoMode      = 0;  // 0=Move (W), 1=Rotate (E), 2=Scale (R)
     int                      m_GizmoDragAxis  = -1; // -1=none, 0=X, 1=Y, 2=Z
+    std::function<void(EntityID)> m_OnEntitySelected;
     bool                     m_ShowHumanoid = true;
     OrbitCamera*             m_Camera       = nullptr;
     std::shared_ptr<Scene>   m_EcsScene;

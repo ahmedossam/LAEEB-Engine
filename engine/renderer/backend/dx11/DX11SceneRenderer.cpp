@@ -320,7 +320,9 @@ float4 PSMain(PSInput input) : SV_TARGET {
             cb.Color                 = color;
             cb.LightDirAndIntensity  = glm::vec4(m_LightDir, m_LightIntensity);
             cb.CameraPosAndRoughness = glm::vec4(m_CameraPos, m_Roughness);
-            cb.ArtisticParams        = glm::vec4(m_DensityScale, static_cast<float>(m_StyleMode), m_OutlineWidth, elapsedTime);
+            cb.ArtisticParams        = glm::vec4(m_DensityScale, static_cast<float>(m_StyleMode), m_OutlineWidth, 0.0f);
+            cb.PointLightPosRadius   = m_PointLightPosRadius;
+            cb.PointLightColorInt    = m_PointLightColorInt;
             std::memcpy(mapped.pData, &cb, sizeof(cb));
             m_Context->Unmap(m_ConstantBuffer.Get(), 0);
         }

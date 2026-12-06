@@ -17,7 +17,12 @@ void NeuralMotionPanel::OnFixedUpdate(float fixedDt) {
     if (m_IsPlaying && m_ControlMode != MotionControlMode::ManualPoseRagdoll && !m_Clips.empty()) {
         m_PlaybackTime += fixedDt * m_PlaybackSpeed;
         const auto& clip = m_Clips[static_cast<size_t>(m_ActiveClipIdx)];
-        clip.ApplyTargetPose(m_PlaybackTime, m_Character, m_ControlMode == MotionControlMode::KinematicPlayback);
+        if (m_UseNeuralPolicy && m_Policy.IsLoaded()) {
+            float phase = std::fmod(m_PlaybackTime / std::max(clip.GetDuration(), 0.2f), 1.0f) * 6.2831853f;
+            m_Policy.EvaluateAndApply(m_Character, phase);
+        } else {
+            clip.ApplyTargetPose(m_PlaybackTime, m_Character, m_ControlMode == MotionControlMode::KinematicPlayback);
+        }
         desiredVel = { 0.0f, 0.0f, clip.ForwardSpeed * m_PlaybackSpeed };
     }
 
@@ -112,8 +117,23 @@ void NeuralMotionPanel::Draw() {
         }
     }
 
-    // BVH Importer (Milestone 2)
-    if (ImGui::CollapsingHeader("BVH Motion Importer")) {
+    // BVH Importer & Trained Neural Policy Loader (Milestones 2 & 4)
+    if (ImGui::CollapsingHeader("Trained Policy (Milestone 4) & BVH Importer")) {
+        ImGui::InputText("Policy (.bin)", m_PolicyPathBuf, sizeof(m_PolicyPathBuf));
+        if (ImGui::SmallButton("Load Trained MLP Policy")) {
+            std::string err;
+            if (m_Policy.LoadWeights(m_PolicyPathBuf, &err)) {
+                m_UseNeuralPolicy = true;
+                m_StatusMsg = "Loaded trained PyTorch MLP policy! Running live 60Hz inference.";
+            } else {
+                m_StatusMsg = err + " (Run training/neural_motion/train_ppo.py first)";
+            }
+        }
+        if (m_Policy.IsLoaded()) {
+            ImGui::SameLine();
+            ImGui::Checkbox("Use Neural Policy", &m_UseNeuralPolicy);
+        }
+        ImGui::Separator();
         ImGui::InputText("BVH File", m_BvhPathBuf, sizeof(m_BvhPathBuf));
         if (ImGui::SmallButton("Load .BVH Clip")) {
             MotionClip loaded;

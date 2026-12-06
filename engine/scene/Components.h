@@ -63,6 +63,17 @@ namespace LAEEB {
             : MeshPath(meshPath) {}
     };
 
+    struct MaterialComponent {
+        glm::vec4 AlbedoColor      { 0.85f, 0.55f, 0.25f, 1.0f };
+        float     Metallic         = 0.05f;
+        float     Roughness        = 0.45f;
+        float     EmissiveStrength = 0.0f;
+
+        MaterialComponent() = default;
+        explicit MaterialComponent(const glm::vec4& color, float roughness = 0.45f, float metallic = 0.05f)
+            : AlbedoColor(color), Metallic(metallic), Roughness(roughness) {}
+    };
+
     enum class LightType {
         Directional = 0,
         Point,

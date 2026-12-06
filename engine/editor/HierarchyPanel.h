@@ -14,6 +14,7 @@ public:
     void Draw();
 
     EntityID GetSelected() const { return m_Selected; }
+    void     SetSelected(EntityID id) { m_Selected = id; }
 
 private:
     std::shared_ptr<Scene> m_Scene;

@@ -9,6 +9,45 @@ option(ENGINE_BUILD_SANDBOX "Build the sandbox editor application" ON)
 option(LAEEB_ENABLE_DX11    "Enable DirectX 11 + HLSL backend (Windows default)" ON)
 option(LAEEB_ENABLE_VULKAN  "Enable optional Vulkan + Slang backend" OFF)
 
+# ---------------------------------------------------------------------------
+# Auto-fetch header/source dependencies if not present in third_party/
+# Makes fresh `git clone` builds work out-of-the-box with zero manual setup!
+# ---------------------------------------------------------------------------
+include(FetchContent)
+
+set(LAEEB_IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
+if (NOT EXISTS "${LAEEB_IMGUI_DIR}/imgui.cpp")
+    FetchContent_Declare(imgui_fc
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG        docking
+        GIT_SHALLOW    TRUE
+    )
+    FetchContent_MakeAvailable(imgui_fc)
+    set(LAEEB_IMGUI_DIR "${imgui_fc_SOURCE_DIR}")
+endif()
+
+set(LAEEB_GLM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/glm/glm")
+if (NOT EXISTS "${LAEEB_GLM_DIR}/glm.hpp")
+    FetchContent_Declare(glm_fc
+        GIT_REPOSITORY https://github.com/g-truc/glm.git
+        GIT_TAG        1.0.1
+        GIT_SHALLOW    TRUE
+    )
+    FetchContent_MakeAvailable(glm_fc)
+    set(LAEEB_GLM_DIR "${glm_fc_SOURCE_DIR}/glm")
+endif()
+
+set(LAEEB_JSON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/json/single_include")
+if (NOT EXISTS "${LAEEB_JSON_DIR}/nlohmann/json.hpp")
+    FetchContent_Declare(json_fc
+        GIT_REPOSITORY https://github.com/nlohmann/json.git
+        GIT_TAG        v3.11.3
+        GIT_SHALLOW    TRUE
+    )
+    FetchContent_MakeAvailable(json_fc)
+    set(LAEEB_JSON_DIR "${json_fc_SOURCE_DIR}/single_include")
+endif()
+
 if (LAEEB_ENABLE_VULKAN)
     find_package(Vulkan REQUIRED)
     find_package(glfw3 QUIET)
@@ -18,30 +57,28 @@ endif()
 # Dear ImGui static library
 # ---------------------------------------------------------------------------
 set(IMGUI_SOURCES
-    third_party/imgui/imgui.cpp
-    third_party/imgui/imgui_draw.cpp
-    third_party/imgui/imgui_tables.cpp
-    third_party/imgui/imgui_widgets.cpp
+    ${LAEEB_IMGUI_DIR}/imgui.cpp
+    ${LAEEB_IMGUI_DIR}/imgui_draw.cpp
+    ${LAEEB_IMGUI_DIR}/imgui_tables.cpp
+    ${LAEEB_IMGUI_DIR}/imgui_widgets.cpp
 )
 
 if (WIN32 AND LAEEB_ENABLE_DX11)
     list(APPEND IMGUI_SOURCES
-        third_party/imgui/backends/imgui_impl_win32.cpp
-        third_party/imgui/backends/imgui_impl_dx11.cpp
+        ${LAEEB_IMGUI_DIR}/backends/imgui_impl_win32.cpp
+        ${LAEEB_IMGUI_DIR}/backends/imgui_impl_dx11.cpp
     )
 endif()
 
 if (LAEEB_ENABLE_VULKAN)
     list(APPEND IMGUI_SOURCES
-        third_party/imgui/backends/imgui_impl_glfw.cpp
-        third_party/imgui/backends/imgui_impl_vulkan.cpp
+        ${LAEEB_IMGUI_DIR}/backends/imgui_impl_glfw.cpp
+        ${LAEEB_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp
     )
 endif()
 
 add_library(imgui STATIC ${IMGUI_SOURCES})
-target_include_directories(imgui PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui
-)
+target_include_directories(imgui PUBLIC ${LAEEB_IMGUI_DIR})
 if (WIN32 AND LAEEB_ENABLE_DX11)
     target_link_libraries(imgui PUBLIC d3d11 dxgi)
 endif()
@@ -105,6 +142,11 @@ set(ENGINE_SOURCES
     engine/simulation/PyroSolver.cpp
     engine/simulation/HumanoidCharacter.cpp
     engine/simulation/MotionClip.cpp
+    engine/simulation/NeuralPolicy.cpp
+
+    # Assets & Procedural Audio
+    engine/assets/ObjLoader.cpp
+    engine/audio/SoundEngine.cpp
 
     # Built-in Playable Game
     engine/game/PyroArenaGame.cpp
@@ -171,9 +213,9 @@ target_include_directories(engine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/editor
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/glm/glm
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/json/single_include
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui
+    ${LAEEB_GLM_DIR}
+    ${LAEEB_JSON_DIR}
+    ${LAEEB_IMGUI_DIR}
 )
 
 target_link_libraries(engine PUBLIC imgui)
@@ -185,7 +227,7 @@ target_compile_definitions(engine PUBLIC
 
 if (WIN32 AND LAEEB_ENABLE_DX11)
     target_compile_definitions(engine PUBLIC LAEEB_ENABLE_DX11=1)
-    target_link_libraries(engine PUBLIC d3d11 dxgi d3dcompiler dwmapi user32 gdi32 shell32)
+    target_link_libraries(engine PUBLIC d3d11 dxgi d3dcompiler dwmapi winmm user32 gdi32 shell32)
 endif()
 
 if (LAEEB_ENABLE_VULKAN)

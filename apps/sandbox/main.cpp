@@ -41,6 +41,7 @@
 #include "engine/editor/MAgArROPanel.h"
 #include "engine/editor/LearningPanel.h"
 #include "engine/game/PyroArenaGame.h"
+#include "engine/audio/SoundEngine.h"
 #include "engine/editor/AIAssistantPanel.h"
 #include "engine/editor/EditorLayout.h"
 
@@ -65,6 +66,7 @@ protected:
         m_Height  = GetWindow().GetHeight();
 
         m_Config.Load("laeeb_config.json");
+        LAEEB::SoundEngine::Init();
 
         // --- DirectX 11 Renderer ---------------------------------------------
         m_Renderer = std::make_unique<LAEEB::DX11Renderer>(hwnd, m_Width, m_Height);
@@ -115,6 +117,9 @@ protected:
         m_ViewportPanel->SetActiveScene(m_Scene);
         m_ViewportPanel->SetPyroRenderer(m_PyroRenderer.get());
         m_ViewportPanel->SetGpuName(m_Renderer->GetAdapterName());
+        m_ViewportPanel->SetOnEntitySelected([this](LAEEB::EntityID id) {
+            if (m_HierarchyPanel) m_HierarchyPanel->SetSelected(id);
+        });
         m_ViewportPanel->SetSimulationState(&m_IsPlaying, [this]() {
             OnNewScene();
         });
@@ -402,6 +407,7 @@ protected:
         m_StyleManager.reset();
         m_ShaderEditorPanel.reset();
         LAEEB::ShaderCompiler::Shutdown();
+        LAEEB::SoundEngine::Shutdown();
         m_ViewportPanel.reset();
         m_HierarchyPanel.reset();
         m_InspectorPanel.reset();

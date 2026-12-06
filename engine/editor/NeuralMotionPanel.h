@@ -2,6 +2,7 @@
 
 #include "engine/simulation/HumanoidCharacter.h"
 #include "engine/simulation/MotionClip.h"
+#include "engine/simulation/NeuralPolicy.h"
 #include <vector>
 #include <string>
 
@@ -20,6 +21,9 @@ public:
 
 private:
     HumanoidCharacter       m_Character;
+    NeuralPolicy            m_Policy;
+    bool                    m_UseNeuralPolicy = false;
+    char                    m_PolicyPathBuf[256] = "assets/models/shared_motion_policy.bin";
     std::vector<MotionClip> m_Clips;
     int                     m_ActiveClipIdx = 0;
     MotionControlMode       m_ControlMode   = MotionControlMode::PDPhysicsTracking;

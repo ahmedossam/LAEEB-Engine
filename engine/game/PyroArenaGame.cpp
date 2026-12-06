@@ -1,5 +1,6 @@
 #include "PyroArenaGame.h"
 #include "engine/platform/Input.h"
+#include "engine/audio/SoundEngine.h"
 #include "engine/core/Log.h"
 
 #include <imgui.h>
@@ -53,6 +54,7 @@ namespace LAEEB {
         m_Active   = true;
         m_GameOver = false;
         Restart(player);
+        SoundEngine::PlayGameStart();
         LAEEB_LOG_INFO("Pyro Arena Mini-Game started! Use W/A/S/D + Shift to collect gold orbs and dodge the fire.");
     }
 
@@ -143,6 +145,7 @@ namespace LAEEB {
                 m_Score += 100;
                 m_HighScore = std::max(m_HighScore, m_Score);
                 m_Health = std::min(100.0f, m_Health + 10.0f);
+                SoundEngine::PlayOrbPickup();
                 LAEEB_LOG_INFO("Pyro Arena: Collected Energy Orb! Score = ", m_Score);
             }
         }
@@ -166,6 +169,9 @@ namespace LAEEB {
                 m_Health   = 0.0f;
                 m_GameOver = true;
                 player->GetPDStiffness() = 0.0f; // Ragdoll collapse on defeat!
+                SoundEngine::PlayGameOver();
+            } else {
+                SoundEngine::PlayFireHit();
             }
         }
     }

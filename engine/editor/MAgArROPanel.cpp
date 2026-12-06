@@ -9,6 +9,8 @@
 #include <fstream>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <thread>
 
 namespace LAEEB::Editor {
 
@@ -116,9 +118,15 @@ void MAgArROPanel::StartPipeline() {
 
     m_Transcript.push_back({
         "Master Agent", "Gemini",
-        "Scene exported to assets/exports/magarro_scene.json. Inspecting viewport composition: active 3D Pyro volume + articulated humanoid + soft directional sun shadows detected. Initiating Blackboard auction.",
+        "Scene exported to assets/exports/magarro_scene.json. Launching tools/magarro/magarro_service.py in background to generate Blender Cycles script and starting Blackboard auction.",
         0.0f
     });
+
+    // Execute real local Python MAgArRO orchestrator in background thread
+    std::thread([]() {
+        std::system("python tools/magarro/magarro_service.py > nul 2>&1");
+    }).detach();
+
     LAEEB_LOG_INFO("MAgArRO: Multi-AI rendering pipeline initiated (scene exported to ", m_LastExportPath, ").");
 }
 

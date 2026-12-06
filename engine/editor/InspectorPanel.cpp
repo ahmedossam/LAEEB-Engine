@@ -123,6 +123,12 @@ void InspectorPanel::Draw(EntityID selected) {
                 ImGui::CloseCurrentPopup();
             }
         }
+        if (!reg.Has<MaterialComponent>(selected)) {
+            if (ImGui::MenuItem("PBR Material")) {
+                reg.Emplace<MaterialComponent>(selected);
+                ImGui::CloseCurrentPopup();
+            }
+        }
         ImGui::EndPopup();
     }
     ImGui::PopItemWidth();
@@ -132,6 +138,18 @@ void InspectorPanel::Draw(EntityID selected) {
     // Components
     DrawTransform(selected);
     DrawMeshRenderer(selected);
+    if (reg.Has<MaterialComponent>(selected)) {
+        if (ImGui::CollapsingHeader("PBR Material", ImGuiTreeNodeFlags_DefaultOpen)) {
+            auto& mat = reg.Get<MaterialComponent>(selected);
+            ImGui::ColorEdit4("Albedo Color", glm::value_ptr(mat.AlbedoColor));
+            ImGui::SliderFloat("Roughness", &mat.Roughness, 0.05f, 1.0f, "%.2f");
+            ImGui::SliderFloat("Metallic",  &mat.Metallic,  0.0f,  1.0f, "%.2f");
+            ImGui::SliderFloat("Emissive",  &mat.EmissiveStrength, 0.0f, 3.0f, "%.2f");
+            if (ImGui::Button("Remove Component##Mat")) {
+                reg.Remove<MaterialComponent>(selected);
+            }
+        }
+    }
     DrawLight(selected);
     DrawCamera(selected);
     DrawPyroVolume(selected);
