@@ -112,6 +112,8 @@ namespace LAEEB {
         bool HasLeftFootContact()  const { return m_LeftFootContact; }
         bool HasRightFootContact() const { return m_RightFootContact; }
         float GetUprightScore()    const { return m_UprightScore; }
+        void  SetGroundHeight(float y)   { m_GroundHeight = y; }
+        float GetGroundHeight()    const { return m_GroundHeight; }
 
     private:
         void InitSkeletonTemplate();
@@ -132,6 +134,7 @@ namespace LAEEB {
         bool  m_LeftFootContact  = true;
         bool  m_RightFootContact = true;
         float m_UprightScore     = 1.0f;
+        float m_GroundHeight     = 0.0f;
     };
 
 } // namespace LAEEB

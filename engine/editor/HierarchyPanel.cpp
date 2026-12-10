@@ -36,6 +36,36 @@ void HierarchyPanel::Draw() {
             ImGui::EndMenu();
         }
         ImGui::Separator();
+        if (ImGui::BeginMenu("Physics (Jolt Rigid Bodies)")) {
+            if (ImGui::MenuItem("Dynamic Physics Cube")) {
+                auto e = m_Scene->CreateEntity("PhysicsCube");
+                e.AddComponent<MeshRendererComponent>("cube");
+                e.AddComponent<MaterialComponent>(glm::vec4(0.25f, 0.78f, 0.92f, 1.0f), 0.35f, 0.3f);
+                e.AddComponent<RigidBodyComponent>();
+                e.GetComponent<TransformComponent>().Translation = { 0.0f, 4.5f, 2.0f };
+                m_Selected = e.GetID();
+            }
+            if (ImGui::MenuItem("Dynamic Physics Sphere")) {
+                auto e = m_Scene->CreateEntity("PhysicsSphere");
+                e.AddComponent<MeshRendererComponent>("sphere");
+                e.AddComponent<MaterialComponent>(glm::vec4(0.95f, 0.62f, 0.22f, 1.0f), 0.25f, 0.6f);
+                e.AddComponent<RigidBodyComponent>();
+                e.GetComponent<TransformComponent>().Translation = { 0.4f, 5.5f, 2.0f };
+                m_Selected = e.GetID();
+            }
+            if (ImGui::MenuItem("Spawn Jolt Physics Tower (5 Cubes)")) {
+                for (int i = 0; i < 5; ++i) {
+                    auto e = m_Scene->CreateEntity("TowerCube_" + std::to_string(i + 1));
+                    e.AddComponent<MeshRendererComponent>("cube");
+                    e.AddComponent<MaterialComponent>(glm::vec4(0.22f + i * 0.14f, 0.72f - i * 0.08f, 0.90f - i * 0.12f, 1.0f), 0.35f, 0.35f);
+                    e.AddComponent<RigidBodyComponent>();
+                    e.GetComponent<TransformComponent>().Translation = { -3.2f, 0.6f + i * 1.15f, 1.8f };
+                    m_Selected = e.GetID();
+                }
+            }
+            ImGui::EndMenu();
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Pyro Volume")) {
             auto e = m_Scene->CreateEntity("PyroVolume");
             e.AddComponent<PyroVolumeComponent>();
@@ -115,6 +145,7 @@ void HierarchyPanel::Draw() {
         if (reg.Has<CameraComponent>(id))            iconType = Icons::EntityIconType::Camera;
         else if (reg.Has<LightComponent>(id))        iconType = Icons::EntityIconType::Light;
         else if (reg.Has<PyroVolumeComponent>(id))   iconType = Icons::EntityIconType::Pyro;
+        else if (reg.Has<RigidBodyComponent>(id))    iconType = Icons::EntityIconType::Physics;
         else if (reg.Has<MeshRendererComponent>(id)) iconType = Icons::EntityIconType::Mesh;
 
         Icons::DrawEntityIcon(iconType, 14.0f);

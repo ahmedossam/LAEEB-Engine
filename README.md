@@ -1,10 +1,15 @@
-# LAEEB Engine v1.0
+<p align="center">
+  <img src="assets/icons/laeeb_icon.png" alt="LAEEB Engine Icon" width="128" />
+</p>
 
-> **A Simple Real-Time 3D Game Engine, GPU Volumetrics Lab, Shared Neural Motion Sandbox, and Multi-Agent AI Rendering Workbench — built in Modern C++20 & DirectX 11 / HLSL.**
+# LAEEB Engine v1.1 (لعّيب)
 
-[![Release](https://img.shields.io/badge/Release-v1.0.0-2EA8D6?style=flat-square)](https://github.com/ahmedossam/LAEEB-Engine/releases)
+> **A Simple Real-Time 3D Game Engine powered by DirectX 11 + HLSL, Jolt Physics, GPU 3D Pyro Volumetrics, Shared Neural Motion, and Hybrid Real-Time MAgArRO AI Rendering.**
+
+[![Release](https://img.shields.io/badge/Release-v1.1.0-2EA8D6?style=flat-square)](https://github.com/ahmedossam/LAEEB-Engine/releases)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square&logo=cplusplus)](https://isocpp.org/)
 [![DirectX 11](https://img.shields.io/badge/Graphics-DirectX%2011%20%2B%20HLSL-107C10?style=flat-square)](https://learn.microsoft.com/en-us/windows/win32/direct3d11/atoc-dx-graphics-direct3d-11)
+[![Jolt Physics](https://img.shields.io/badge/Physics-JoltPhysics%20v5.2-FF6F00?style=flat-square)](https://github.com/jrouwe/JoltPhysics)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square)](#quick-start-windows)
 
 ---

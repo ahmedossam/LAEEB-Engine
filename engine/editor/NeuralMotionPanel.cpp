@@ -5,9 +5,11 @@
 namespace LAEEB::Editor {
 
 NeuralMotionPanel::NeuralMotionPanel() {
+    m_Clips.push_back(MotionClip::CreateIdleClip());
     m_Clips.push_back(MotionClip::CreateWalkClip());
     m_Clips.push_back(MotionClip::CreateJogClip());
-    m_Clips.push_back(MotionClip::CreateIdleClip());
+    m_Clips.push_back(MotionClip::CreateCrouchClip());
+    m_ActiveClipIdx = 1; // Default to Walk Forward
 }
 
 void NeuralMotionPanel::OnFixedUpdate(float fixedDt) {
@@ -20,6 +22,12 @@ void NeuralMotionPanel::OnFixedUpdate(float fixedDt) {
         if (m_UseNeuralPolicy && m_Policy.IsLoaded()) {
             float phase = std::fmod(m_PlaybackTime / std::max(clip.GetDuration(), 0.2f), 1.0f) * 6.2831853f;
             m_Policy.EvaluateAndApply(m_Character, phase);
+        } else if (m_UseLatentSkill && m_Clips.size() >= 4) {
+            float z = std::clamp(m_LatentSkillZ, 0.0f, 3.0f);
+            size_t idxA = std::min<size_t>(static_cast<size_t>(std::floor(z)), 2);
+            size_t idxB = idxA + 1;
+            float blend = z - static_cast<float>(idxA);
+            MotionClip::ApplyBlendedPose(m_Clips[idxA], m_Clips[idxB], blend, m_PlaybackTime, m_Character);
         } else {
             clip.ApplyTargetPose(m_PlaybackTime, m_Character, m_ControlMode == MotionControlMode::KinematicPlayback);
         }
@@ -54,6 +62,13 @@ void NeuralMotionPanel::Draw() {
         std::vector<const char*> clipNames;
         for (const auto& c : m_Clips) clipNames.push_back(c.Name.c_str());
         ImGui::Combo("Reference Clip", &m_ActiveClipIdx, clipNames.data(), static_cast<int>(clipNames.size()));
+    }
+
+    // Milestone 6: Continuous Latent Skill Space Blending
+    ImGui::Checkbox("Latent Skill Blending (M6)", &m_UseLatentSkill);
+    if (m_UseLatentSkill) {
+        ImGui::SliderFloat("Skill Latent (z)", &m_LatentSkillZ, 0.0f, 3.0f, "%.2f");
+        ImGui::TextDisabled("0.0=Idle | 1.0=Walk | 2.0=Jog | 3.0=Crouch");
     }
 
     if (m_IsPlaying) {

@@ -129,6 +129,12 @@ void InspectorPanel::Draw(EntityID selected) {
                 ImGui::CloseCurrentPopup();
             }
         }
+        if (!reg.Has<RigidBodyComponent>(selected)) {
+            if (ImGui::MenuItem("Jolt Rigid Body (Physics)")) {
+                reg.Emplace<RigidBodyComponent>(selected);
+                ImGui::CloseCurrentPopup();
+            }
+        }
         ImGui::EndPopup();
     }
     ImGui::PopItemWidth();
@@ -153,6 +159,17 @@ void InspectorPanel::Draw(EntityID selected) {
     DrawLight(selected);
     DrawCamera(selected);
     DrawPyroVolume(selected);
+    if (reg.Has<RigidBodyComponent>(selected)) {
+        if (ImGui::CollapsingHeader("Jolt Rigid Body (Physics)", ImGuiTreeNodeFlags_DefaultOpen)) {
+            auto& rb = reg.Get<RigidBodyComponent>(selected);
+            ImGui::Checkbox("Static / Kinematic", &rb.IsKinematic);
+            ImGui::SliderFloat("Mass (kg)", &rb.Mass, 0.5f, 200.0f, "%.1f");
+            ImGui::TextDisabled("Velocity: (%.2f, %.2f, %.2f)", rb.Velocity.x, rb.Velocity.y, rb.Velocity.z);
+            if (ImGui::Button("Remove Component##RB")) {
+                reg.Remove<RigidBodyComponent>(selected);
+            }
+        }
+    }
 
     ImGui::End();
 }

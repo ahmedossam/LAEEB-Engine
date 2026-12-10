@@ -3,6 +3,7 @@
 #include "engine/scene/Scene.h"
 #include "engine/scene/OrbitCamera.h"
 #include "engine/simulation/HumanoidCharacter.h"
+#include "engine/renderer/backend/dx11/DX11PyroRenderer.h"
 
 #include <array>
 #include <memory>
@@ -35,6 +36,7 @@ public:
 
     void SetScene(std::shared_ptr<Scene> scene) { m_Scene = std::move(scene); }
     void SetHumanoid(const HumanoidCharacter* h) { m_Humanoid = h; }
+    void SetPyroRenderer(DX11PyroRenderer* pyro) { m_Pyro = pyro; }
 
     void OnUpdate(float dt);
     void Draw();
@@ -47,6 +49,11 @@ private:
     std::shared_ptr<Scene>   m_Scene;
     OrbitCamera*             m_Camera   = nullptr;
     const HumanoidCharacter* m_Humanoid = nullptr;
+    DX11PyroRenderer*        m_Pyro     = nullptr;
+
+    bool  m_HybridRealtimeAuto = false;
+    float m_TargetFPS          = 60.0f;
+    float m_RealtimeTimer      = 0.0f;
 
     bool  m_Running      = false;
     bool  m_Completed    = false;

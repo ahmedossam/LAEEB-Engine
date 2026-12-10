@@ -33,10 +33,15 @@ namespace LAEEB {
         /// Sample interpolated target pose at timeSeconds and apply to character's TargetAngles
         void ApplyTargetPose(float timeSeconds, HumanoidCharacter& character, bool applyRootMotion = false) const;
 
+        /// Milestone 6: Smooth Latent Skill Blending between two reference clips (alpha in [0,1])
+        static void ApplyBlendedPose(const MotionClip& clipA, const MotionClip& clipB,
+                                     float alpha, float timeSeconds, HumanoidCharacter& character);
+
         /// Built-in procedural biomechanical reference clips
         static MotionClip CreateWalkClip(float cycleSeconds = 1.05f, float fps = 60.0f);
         static MotionClip CreateJogClip(float cycleSeconds = 0.68f, float fps = 60.0f);
         static MotionClip CreateIdleClip(float cycleSeconds = 2.4f, float fps = 60.0f);
+        static MotionClip CreateCrouchClip(float cycleSeconds = 1.35f, float fps = 60.0f);
 
         /// Load standard .bvh motion capture file (CMU / Mixamo)
         static bool LoadFromBVH(const std::filesystem::path& filepath, MotionClip& outClip);

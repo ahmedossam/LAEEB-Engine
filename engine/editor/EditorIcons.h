@@ -61,7 +61,7 @@ namespace LAEEB::Editor::Icons {
     }
 
     /// Draws a compact vector entity icon inline (for Hierarchy list)
-    enum class EntityIconType { Default, Camera, Light, Mesh, Pyro, Game };
+    enum class EntityIconType { Default, Camera, Light, Mesh, Pyro, Physics, Neural, AI, Game };
 
     inline void DrawEntityIcon(EntityIconType type, float size = 14.0f) {
         ImVec2 p = ImGui::GetCursorScreenPos();
@@ -81,6 +81,21 @@ namespace LAEEB::Editor::Icons {
             case EntityIconType::Pyro:
                 dl->AddTriangleFilled(ImVec2(c.x, c.y - r * 1.15f), ImVec2(c.x - r * 0.85f, c.y + r * 0.9f), ImVec2(c.x + r * 0.85f, c.y + r * 0.9f), IM_COL32(255, 120, 35, 255));
                 dl->AddCircleFilled(ImVec2(c.x, c.y + r * 0.35f), r * 0.45f, IM_COL32(255, 225, 95, 255));
+                break;
+            case EntityIconType::Physics:
+                dl->AddRectFilled(ImVec2(c.x - r * 0.8f, c.y - r * 0.8f), ImVec2(c.x + r * 0.8f, c.y + r * 0.8f), IM_COL32(75, 190, 250, 235), 2.0f);
+                dl->AddLine(ImVec2(c.x, c.y - r * 0.4f), ImVec2(c.x, c.y + r * 0.55f), IM_COL32(15, 25, 40, 255), 1.6f);
+                break;
+            case EntityIconType::Neural:
+                dl->AddCircleFilled(ImVec2(c.x - r * 0.6f, c.y - r * 0.4f), r * 0.32f, IM_COL32(60, 220, 245, 255));
+                dl->AddCircleFilled(ImVec2(c.x + r * 0.6f, c.y - r * 0.4f), r * 0.32f, IM_COL32(60, 220, 245, 255));
+                dl->AddCircleFilled(ImVec2(c.x, c.y + r * 0.6f), r * 0.35f, IM_COL32(255, 180, 60, 255));
+                dl->AddLine(ImVec2(c.x - r * 0.6f, c.y - r * 0.4f), ImVec2(c.x, c.y + r * 0.6f), IM_COL32(120, 230, 255, 200), 1.2f);
+                dl->AddLine(ImVec2(c.x + r * 0.6f, c.y - r * 0.4f), ImVec2(c.x, c.y + r * 0.6f), IM_COL32(120, 230, 255, 200), 1.2f);
+                break;
+            case EntityIconType::AI:
+                dl->AddCircle(c, r * 0.95f, IM_COL32(195, 125, 255, 255), 6, 1.5f);
+                dl->AddCircleFilled(c, r * 0.38f, IM_COL32(110, 235, 255, 255));
                 break;
             case EntityIconType::Mesh:
                 dl->AddQuad(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y - r * 0.3f), ImVec2(c.x, c.y + r * 0.4f), ImVec2(c.x - r, c.y - r * 0.3f), IM_COL32(120, 215, 165, 255), 1.4f);

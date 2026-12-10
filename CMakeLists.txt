@@ -48,6 +48,29 @@ if (NOT EXISTS "${LAEEB_JSON_DIR}/nlohmann/json.hpp")
     set(LAEEB_JSON_DIR "${json_fc_SOURCE_DIR}/single_include")
 endif()
 
+# ---------------------------------------------------------------------------
+# Jolt Physics (jrouwe/JoltPhysics — Multi-core Rigid Body & Collision Engine)
+# ---------------------------------------------------------------------------
+option(LAEEB_ENABLE_JOLT "Enable Jolt Physics multi-core rigid body engine" ON)
+if (LAEEB_ENABLE_JOLT)
+    set(TARGET_UNIT_TESTS        OFF CACHE BOOL "" FORCE)
+    set(TARGET_HELLO_WORLD       OFF CACHE BOOL "" FORCE)
+    set(TARGET_PERFORMANCE_TEST  OFF CACHE BOOL "" FORCE)
+    set(TARGET_SAMPLES           OFF CACHE BOOL "" FORCE)
+    set(TARGET_VIEWER            OFF CACHE BOOL "" FORCE)
+    set(BUILD_SHARED_LIBS        OFF CACHE BOOL "" FORCE)
+    set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(ENABLE_ALL_WARNINGS      OFF CACHE BOOL "" FORCE)
+    set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(JoltPhysics
+        GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
+        GIT_TAG        v5.2.0
+        GIT_SHALLOW    TRUE
+        SOURCE_SUBDIR  Build
+    )
+    FetchContent_MakeAvailable(JoltPhysics)
+endif()
+
 if (LAEEB_ENABLE_VULKAN)
     find_package(Vulkan REQUIRED)
     find_package(glfw3 QUIET)
@@ -144,9 +167,10 @@ set(ENGINE_SOURCES
     engine/simulation/MotionClip.cpp
     engine/simulation/NeuralPolicy.cpp
 
-    # Assets & Procedural Audio
+    # Assets, Physics & Procedural Audio
     engine/assets/ObjLoader.cpp
     engine/audio/SoundEngine.cpp
+    engine/physics/JoltPhysicsWorld.cpp
 
     # Built-in Playable Game
     engine/game/PyroArenaGame.cpp
@@ -231,6 +255,11 @@ if (WIN32 AND LAEEB_ENABLE_DX11)
     target_link_libraries(engine PUBLIC d3d11 dxgi d3dcompiler dwmapi winmm user32 gdi32 shell32)
 endif()
 
+if (LAEEB_ENABLE_JOLT)
+    target_compile_definitions(engine PUBLIC LAEEB_ENABLE_JOLT=1)
+    target_link_libraries(engine PUBLIC Jolt)
+endif()
+
 if (LAEEB_ENABLE_VULKAN)
     target_compile_definitions(engine PUBLIC LAEEB_ENABLE_VULKAN=1 VK_ENABLE_BETA_EXTENSIONS=0)
     target_link_libraries(engine PUBLIC Vulkan::Vulkan)
@@ -258,7 +287,7 @@ set_target_properties(asset_processor_plugin PROPERTIES PREFIX "")
 # ---------------------------------------------------------------------------
 if (ENGINE_BUILD_SANDBOX)
     if (WIN32)
-        add_executable(sandbox WIN32 apps/sandbox/main.cpp)
+        add_executable(sandbox WIN32 apps/sandbox/main.cpp apps/sandbox/laeeb.rc)
         if (MSVC)
             target_link_options(sandbox PRIVATE /ENTRY:mainCRTStartup)
         endif()

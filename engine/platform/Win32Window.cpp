@@ -38,6 +38,9 @@ namespace LAEEB {
         wc.style = CS_CLASSDC;
         wc.lpfnWndProc = Win32Window::WindowProc;
         wc.hInstance = m_Instance;
+        wc.hIcon = static_cast<HICON>(LoadImageW(nullptr, L"assets/icons/laeeb_icon.ico", IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE));
+        if (!wc.hIcon) wc.hIcon = LoadIconW(m_Instance, L"IDI_LAEEB_ICON");
+        wc.hIconSm = wc.hIcon;
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
         wc.lpszClassName = L"LAEEBEngineWindowClass";
 

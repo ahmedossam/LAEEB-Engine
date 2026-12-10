@@ -36,6 +36,63 @@ namespace LAEEB {
         }
     }
 
+    void MotionClip::ApplyBlendedPose(const MotionClip& clipA, const MotionClip& clipB,
+                                      float alpha, float timeSeconds, HumanoidCharacter& character) {
+        if (clipA.Frames.empty() || clipB.Frames.empty()) return;
+        alpha = std::clamp(alpha, 0.0f, 1.0f);
+
+        auto sampleAt = [&](const MotionClip& c, std::array<glm::vec3, kHumanoidJointCount>& out) {
+            float dur = std::max(c.GetDuration(), 0.01f);
+            float w   = std::fmod(std::max(0.0f, timeSeconds), dur) * c.FrameRate;
+            size_t i0 = static_cast<size_t>(w) % c.Frames.size();
+            size_t i1 = (i0 + 1) % c.Frames.size();
+            float a   = w - std::floor(w);
+            for (size_t j = 0; j < kHumanoidJointCount; ++j) {
+                out[j] = glm::mix(c.Frames[i0].JointRotations[j], c.Frames[i1].JointRotations[j], a);
+            }
+        };
+
+        std::array<glm::vec3, kHumanoidJointCount> pA{}, pB{};
+        sampleAt(clipA, pA);
+        sampleAt(clipB, pB);
+
+        auto& joints = character.GetJoints();
+        for (size_t j = 0; j < kHumanoidJointCount; ++j) {
+            joints[j].TargetAngles = glm::mix(pA[j], pB[j], alpha);
+        }
+    }
+
+    MotionClip MotionClip::CreateCrouchClip(float cycleSeconds, float fps) {
+        MotionClip clip;
+        clip.Name         = "Crouch Stealth";
+        clip.FrameRate    = fps;
+        clip.ForwardSpeed = 0.75f;
+        size_t count = static_cast<size_t>(cycleSeconds * fps);
+        clip.Frames.resize(count);
+
+        using J = HumanoidJoint;
+        for (size_t i = 0; i < count; ++i) {
+            float phase = (static_cast<float>(i) / static_cast<float>(count)) * kTwoPi;
+            float s = std::sin(phase);
+            MotionFrame f;
+            f.JointRotations[(size_t)J::Pelvis]        = {  0.22f, s * 0.06f, 0.0f };
+            f.JointRotations[(size_t)J::Torso]         = {  0.28f, -s * 0.10f, 0.0f };
+            f.JointRotations[(size_t)J::Head]          = { -0.30f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::LeftThigh]     = { -0.68f + s * 0.30f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::LeftShin]      = {  1.25f - s * 0.25f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::LeftFoot]      = { -0.35f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::RightThigh]    = { -0.68f - s * 0.30f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::RightShin]     = {  1.25f + s * 0.25f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::RightFoot]     = { -0.35f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::LeftUpperArm]  = { -0.25f - s * 0.25f, 0.0f,  0.16f };
+            f.JointRotations[(size_t)J::LeftForearm]   = { -0.95f, 0.0f, 0.0f };
+            f.JointRotations[(size_t)J::RightUpperArm] = { -0.25f + s * 0.25f, 0.0f, -0.16f };
+            f.JointRotations[(size_t)J::RightForearm]  = { -0.95f, 0.0f, 0.0f };
+            clip.Frames[i] = f;
+        }
+        return clip;
+    }
+
     MotionClip MotionClip::CreateWalkClip(float cycleSeconds, float fps) {
         MotionClip clip;
         clip.Name         = "Walk Forward";

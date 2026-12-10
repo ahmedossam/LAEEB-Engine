@@ -178,9 +178,10 @@ namespace LAEEB {
 
         m_UprightScore = std::clamp(std::cos(m_RootRot.x) * std::cos(m_RootRot.z), 0.0f, 1.0f);
 
-        // Pelvis vertical spring-damper simulating leg ground reaction forces
+        // Pelvis vertical spring-damper simulating leg ground reaction forces (adapts to Jolt terrain height!)
         if (balanceStrength > 0.15f && m_UprightScore > 0.55f) {
-            float heightErr = m_NominalPelvisY - m_RootPos.y;
+            float targetY = m_GroundHeight + m_NominalPelvisY;
+            float heightErr = targetY - m_RootPos.y;
             float supportAccel = heightErr * (110.0f * balanceStrength) - m_RootVel.y * 14.0f;
             m_RootVel.y += (gravity + supportAccel) * dt;
         }
@@ -190,8 +191,8 @@ namespace LAEEB {
         m_RootVel.z *= std::exp(-3.2f * dt);
         m_RootPos   += m_RootVel * dt;
 
-        // Ground collision plane (y = 0)
-        float minPelvisY = 0.18f * m_Proportions.HeightScale;
+        // Ground collision plane (y = m_GroundHeight from Jolt raycast)
+        float minPelvisY = m_GroundHeight + 0.18f * m_Proportions.HeightScale;
         if (m_RootPos.y < minPelvisY) {
             m_RootPos.y = minPelvisY;
             if (m_RootVel.y < 0.0f) m_RootVel.y = 0.0f;
@@ -233,19 +234,20 @@ namespace LAEEB {
                               * glm::scale(glm::mat4(1.0f), glm::vec3(scaleXZ, scaleY, scaleXZ));
         }
 
-        // Evaluate foot contact flags against ground plane (y <= 0.10)
+        // Evaluate foot contact flags against Jolt terrain height
         float lFootY = m_Joints[(size_t)HumanoidJoint::LeftFoot].WorldJointPos.y;
         float rFootY = m_Joints[(size_t)HumanoidJoint::RightFoot].WorldJointPos.y;
-        m_LeftFootContact  = (lFootY <= 0.14f);
-        m_RightFootContact = (rFootY <= 0.14f);
+        m_LeftFootContact  = (lFootY <= m_GroundHeight + 0.14f);
+        m_RightFootContact = (rFootY <= m_GroundHeight + 0.14f);
 
-        // Gently snap ground support so feet never sink below y = 0
+        // Gently snap ground support so feet never sink below terrain surface
         float lowestY = std::min(lFootY, rFootY) - 0.04f;
-        if (lowestY < 0.0f) {
-            m_RootPos.y -= lowestY;
+        if (lowestY < m_GroundHeight) {
+            float lift = m_GroundHeight - lowestY;
+            m_RootPos.y += lift;
             for (auto& j : m_Joints) {
-                j.WorldJointPos.y      -= lowestY;
-                j.WorldBoneMatrix[3].y -= lowestY;
+                j.WorldJointPos.y      += lift;
+                j.WorldBoneMatrix[3].y += lift;
             }
         }
     }

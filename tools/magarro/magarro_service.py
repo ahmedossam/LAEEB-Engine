@@ -10,11 +10,29 @@ Usage:
 """
 
 import json
+import os
+import urllib.request
 from pathlib import Path
 
 
 SCENE_JSON = Path("assets/exports/magarro_scene.json")
 OUT_BLENDER_SCRIPT = Path("assets/exports/render_blender.py")
+
+
+def query_optional_gemini_master(summary: str) -> str:
+    """Optional live Gemini Master call when GEMINI_API_KEY is set; zero-dependency fallback otherwise."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return "Local Master heuristic active (set GEMINI_API_KEY for live Gemini multimodal reasoning)."
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+        payload = json.dumps({"contents": [{"parts": [{"text": f"As MAgArRO Master Agent, give a 1-sentence rendering directive for this 3D scene: {summary}"}]}]}).encode("utf-8")
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except Exception as exc:
+        return f"Live Gemini call skipped ({exc}); using local heuristic."
 
 
 def analyze_scene(scene_data: dict) -> dict:
@@ -109,6 +127,8 @@ def main():
     scene_data = json.loads(SCENE_JSON.read_text(encoding="utf-8"))
     print(f"[Master | Gemini] Received LAEEB scene: {scene_data.get('scene')}")
     plan = analyze_scene(scene_data)
+    master_note = query_optional_gemini_master(f"{len(scene_data.get('entities', []))} entities, Pyro={plan['has_pyro']}, Humanoid={plan['has_humanoid']}")
+    print(f"[Master | Gemini] Directive: {master_note}")
     print(f"[Analyst | Claude] Partitioned into {len(plan['tiles'])} complexity-balanced tiles "
           f"(Pyro={plan['has_pyro']}, Humanoid={plan['has_humanoid']}).")
     print("[KB | GPT-4o] Assigned adaptive Cycles samples (160 hero / 48 background) + OIDN denoising.")

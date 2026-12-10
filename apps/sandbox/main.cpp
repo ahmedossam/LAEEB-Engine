@@ -44,6 +44,7 @@
 #include "engine/editor/LearningPanel.h"
 #include "engine/game/PyroArenaGame.h"
 #include "engine/audio/SoundEngine.h"
+#include "engine/physics/JoltPhysicsWorld.h"
 #include "engine/editor/AIAssistantPanel.h"
 #include "engine/editor/EditorLayout.h"
 
@@ -142,8 +143,12 @@ protected:
             if (m_HierarchyPanel) m_HierarchyPanel->SetSelected(id);
         });
         m_ViewportPanel->SetSimulationState(&m_IsPlaying, [this]() {
+            if (m_PhysicsWorld) m_PhysicsWorld->Reset();
             OnNewScene();
         });
+
+        // --- Jolt Physics Multi-Core Rigid-Body World ------------------------
+        m_PhysicsWorld = std::make_unique<LAEEB::JoltPhysicsWorld>();
 
         // --- Backend-Agnostic Render Graph -----------------------------------
         m_RenderGraph = std::make_unique<LAEEB::RenderGraph>();
@@ -237,6 +242,7 @@ protected:
         // --- MAgArRO Multi-AI Scene Renderer Panel ---------------------------
         m_MAgArROPanel = std::make_unique<LAEEB::Editor::MAgArROPanel>(m_Scene, m_Camera.get());
         m_MAgArROPanel->SetHumanoid(&m_NeuralMotionPanel->GetCharacter());
+        m_MAgArROPanel->SetPyroRenderer(m_PyroRenderer.get());
 
         // --- Learning Mode ---------------------------------------------------
         m_LearningModule = std::make_unique<LAEEB::LearningModule>();
@@ -318,12 +324,22 @@ protected:
 
     void OnFixedUpdate(float fixedDeltaTime) override {
         if (m_IsPlaying && m_Scene) {
-            m_Scene->OnUpdate(fixedDeltaTime);
+            if (m_PhysicsWorld && m_PhysicsWorld->IsInitialized()) {
+                m_PhysicsWorld->Step(fixedDeltaTime, *m_Scene);
+            } else {
+                m_Scene->OnUpdate(fixedDeltaTime);
+            }
         }
         if (m_PyroArenaGame && m_NeuralMotionPanel) {
             m_PyroArenaGame->OnFixedUpdate(fixedDeltaTime, &m_NeuralMotionPanel->GetCharacter(), m_PyroRenderer.get());
         }
         if (m_NeuralMotionPanel) {
+            // Milestone 7: Feed live Jolt Physics terrain height raycast into the humanoid!
+            if (m_PhysicsWorld && m_PhysicsWorld->IsInitialized()) {
+                auto& ch = m_NeuralMotionPanel->GetCharacter();
+                glm::vec3 rp = ch.GetRootPosition();
+                ch.SetGroundHeight(m_PhysicsWorld->RaycastGroundHeight(rp.x, rp.z));
+            }
             // When Pyro Arena is active, the game drives WASD target poses while PD physics still runs
             if (m_PyroArenaGame && m_PyroArenaGame->IsActive()) {
                 m_NeuralMotionPanel->GetCharacter().Step(fixedDeltaTime, LAEEB::MotionControlMode::PDPhysicsTracking);
@@ -445,6 +461,7 @@ protected:
         m_PyroLabPanel.reset();
         m_MAgArROPanel.reset();
         m_PyroArenaGame.reset();
+        m_PhysicsWorld.reset();
         m_NeuralMotionPanel.reset();
         m_PyroSolver.reset();
         m_StyleProfilePanel.reset();
@@ -551,6 +568,7 @@ private:
     std::unique_ptr<LAEEB::Editor::NeuralMotionPanel> m_NeuralMotionPanel;
     std::unique_ptr<LAEEB::Editor::MAgArROPanel>      m_MAgArROPanel;
     std::unique_ptr<LAEEB::PyroArenaGame>             m_PyroArenaGame;
+    std::unique_ptr<LAEEB::JoltPhysicsWorld>          m_PhysicsWorld;
     std::unique_ptr<LAEEB::Editor::LearningPanel>     m_LearningPanel;
     std::unique_ptr<LAEEB::Editor::AIAssistantPanel> m_AIAssistantPanel;
     std::unique_ptr<LAEEB::Editor::EditorLayout>     m_EditorLayout;

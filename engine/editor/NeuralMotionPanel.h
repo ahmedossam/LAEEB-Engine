@@ -30,6 +30,8 @@ private:
 
     bool  m_ShowHumanoid  = true;
     bool  m_IsPlaying     = true;
+    bool  m_UseLatentSkill = false;
+    float m_LatentSkillZ   = 1.0f; // 0=Idle, 1=Walk, 2=Jog, 3=Crouch
     float m_PlaybackTime  = 0.0f;
     float m_PlaybackSpeed = 1.0f;
     float m_PushStrength  = 180.0f;
