@@ -1,5 +1,6 @@
 #include "ViewportPanel.h"
 #include "EditorIcons.h"
+#include "engine/audio/SoundEngine.h"
 #include "engine/core/Log.h"
 #include "engine/scene/Scene.h"
 #include "engine/scene/Components.h"
@@ -90,8 +91,11 @@ void ViewportPanel::OnRender(ID3D11DeviceContext* ctx, float elapsedTime) {
     m_Scene->EndShadowPass();
 
     // --- 2. Main Offscreen Color + Depth Pass ---
-    m_Offscreen->BindAndClear(ctx, 0.08f, 0.09f, 0.12f, 1.0f);
+    m_Offscreen->BindAndClear(ctx, 0.05f, 0.07f, 0.12f, 1.0f);
     m_Scene->ResetFrameStats();
+
+    // Atmospheric Sky Gradient + Sun Disc
+    m_Scene->DrawSky(viewProj);
 
     // Floor grid
     m_Scene->Draw("grid", glm::mat4(1.0f), { 0.28f, 0.30f, 0.35f, 1.0f }, viewProj, elapsedTime);
@@ -128,11 +132,18 @@ void ViewportPanel::OnRender(ID3D11DeviceContext* ctx, float elapsedTime) {
                 }
 
                 // Per-entity MaterialComponent override
+                float metallic = 0.08f;
+                float roughOv  = -1.0f;
+                float emissive = 0.0f;
                 if (reg.Has<MaterialComponent>(id)) {
-                    color = reg.Get<MaterialComponent>(id).AlbedoColor;
+                    const auto& mat = reg.Get<MaterialComponent>(id);
+                    color    = mat.AlbedoColor;
+                    metallic = mat.Metallic;
+                    roughOv  = mat.Roughness;
+                    emissive = mat.EmissiveStrength;
                 }
 
-                m_Scene->Draw(meshKey, model, color, viewProj, elapsedTime);
+                m_Scene->Draw(meshKey, model, color, viewProj, elapsedTime, metallic, roughOv, emissive);
             }
         }
     }
@@ -214,6 +225,16 @@ void ViewportPanel::OnRenderPyro(float hgAnisotropy, int styleOverride, int acti
     }
 }
 
+void ViewportPanel::OnRenderParticles() {
+    if (!m_Particles || !m_Particles->IsReady() || !m_Offscreen || !m_Offscreen->IsValid() || !m_Camera) return;
+    float aspect = (m_Offscreen->GetHeight() > 0)
+        ? static_cast<float>(m_Offscreen->GetWidth()) / static_cast<float>(m_Offscreen->GetHeight())
+        : 1.777f;
+    glm::mat4 view = m_Camera->GetViewMatrix();
+    glm::mat4 vp   = m_Camera->GetProjectionMatrix(aspect) * view;
+    m_Particles->Render(vp, view);
+}
+
 void ViewportPanel::DrawUI() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::Begin("Viewport", nullptr,
@@ -285,8 +306,13 @@ void ViewportPanel::DrawUI() {
         ImGui::TextDisabled("|"); ImGui::SameLine();
 
         bool wf = m_Scene->IsWireframe();
-        if (ImGui::Checkbox("Wireframe", &wf)) {
+        if (ImGui::Checkbox("Wire", &wf)) {
             m_Scene->SetWireframe(wf);
+        }
+        ImGui::SameLine();
+        bool muted = SoundEngine::IsMuted();
+        if (ImGui::Checkbox("Mute", &muted)) {
+            SoundEngine::SetMuted(muted);
         }
         ImGui::SameLine();
         if (ImGui::SmallButton("Reset View") && m_Camera) {

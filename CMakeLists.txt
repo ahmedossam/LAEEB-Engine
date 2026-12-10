@@ -169,6 +169,7 @@ if (WIN32 AND LAEEB_ENABLE_DX11)
         engine/renderer/backend/dx11/DX11OffscreenViewport.cpp
         engine/renderer/backend/dx11/DX11SceneRenderer.cpp
         engine/renderer/backend/dx11/DX11PyroRenderer.cpp
+        engine/renderer/backend/dx11/DX11ParticleRenderer.cpp
     )
 endif()
 
@@ -239,7 +240,7 @@ if (LAEEB_ENABLE_VULKAN)
 endif()
 
 if (MSVC)
-    target_compile_options(engine PRIVATE /W4 /wd4100 /wd4201)
+    target_compile_options(engine PRIVATE /W4 /wd4100 /wd4201 /wd4244)
     target_compile_definitions(engine PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(engine PRIVATE -Wall -Wextra -Wpedantic)

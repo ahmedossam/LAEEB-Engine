@@ -5,6 +5,7 @@ namespace LAEEB { class Scene; }
 #include "engine/renderer/backend/dx11/DX11OffscreenViewport.h"
 #include "engine/renderer/backend/dx11/DX11SceneRenderer.h"
 #include "engine/renderer/backend/dx11/DX11PyroRenderer.h"
+#include "engine/renderer/backend/dx11/DX11ParticleRenderer.h"
 #include "engine/simulation/HumanoidCharacter.h"
 #include "engine/game/PyroArenaGame.h"
 #include "engine/ecs/ECS.h"
@@ -25,10 +26,12 @@ public:
 
     void OnRender(ID3D11DeviceContext* ctx, float elapsedTime);
     void OnRenderPyro(float hgAnisotropy, int styleOverride, int activeStylePreset);
+    void OnRenderParticles();
     void DrawUI();
 
     void SetActiveScene(std::shared_ptr<Scene> scene) { m_EcsScene = std::move(scene); }
     void SetPyroRenderer(DX11PyroRenderer* pyro)      { m_Pyro = pyro; }
+    void SetParticleRenderer(DX11ParticleRenderer* p) { m_Particles = p; }
     void SetHumanoid(HumanoidCharacter* h, bool visible = true) { m_Humanoid = h; m_ShowHumanoid = visible; }
     void SetGame(PyroArenaGame* game)                 { m_Game = game; }
     void SetSelectedEntity(EntityID id)               { m_SelectedEntity = id; }
@@ -50,6 +53,7 @@ private:
     DX11OffscreenViewport*   m_Offscreen    = nullptr;
     DX11SceneRenderer*       m_Scene        = nullptr;
     DX11PyroRenderer*        m_Pyro         = nullptr;
+    DX11ParticleRenderer*    m_Particles    = nullptr;
     HumanoidCharacter*       m_Humanoid     = nullptr;
     PyroArenaGame*           m_Game         = nullptr;
     EntityID                 m_SelectedEntity = NullEntity;

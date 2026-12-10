@@ -50,6 +50,26 @@ void HierarchyPanel::Draw() {
             auto e = m_Scene->CreateEntity("EmptyEntity");
             m_Selected = e.GetID();
         }
+        ImGui::Separator();
+        if (ImGui::BeginMenu("Import .OBJ Mesh...")) {
+            ImGui::InputText("##ObjPath", m_ObjPathBuf, sizeof(m_ObjPathBuf));
+            if (ImGui::Button("Load & Spawn") && m_OnImportObj) {
+                std::string key;
+                if (m_OnImportObj(m_ObjPathBuf, key)) {
+                    auto e = m_Scene->CreateEntity(key);
+                    e.AddComponent<MeshRendererComponent>(key);
+                    e.AddComponent<MaterialComponent>(glm::vec4(0.82f, 0.85f, 0.90f, 1.0f), 0.35f, 0.25f);
+                    e.GetComponent<TransformComponent>().Translation = { 0.0f, 0.5f, 0.0f };
+                    m_Selected = e.GetID();
+                    m_ImportStatus = "Imported: " + key;
+                    ImGui::CloseCurrentPopup();
+                } else {
+                    m_ImportStatus = "Failed to load OBJ (check path).";
+                }
+            }
+            if (!m_ImportStatus.empty()) ImGui::TextDisabled("%s", m_ImportStatus.c_str());
+            ImGui::EndMenu();
+        }
         ImGui::EndPopup();
     }
 
@@ -57,6 +77,26 @@ void HierarchyPanel::Draw() {
     if (ImGui::Button("Delete") && m_Selected != NullEntity) {
         m_Scene->DestroyEntity(Entity(m_Selected, m_Scene.get()));
         m_Selected = NullEntity;
+    }
+
+    // Keyboard shortcuts: Delete selected entity or Ctrl+D to duplicate
+    if (ImGui::IsWindowFocused() && m_Selected != NullEntity) {
+        if (ImGui::IsKeyPressed(ImGuiKey_Delete)) {
+            m_Scene->DestroyEntity(Entity(m_Selected, m_Scene.get()));
+            m_Selected = NullEntity;
+        } else if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_D)) {
+            auto& reg = m_Scene->GetRegistry();
+            std::string name = reg.Has<TagComponent>(m_Selected) ? reg.Get<TagComponent>(m_Selected).Tag + " Copy" : "Entity Copy";
+            auto copy = m_Scene->CreateEntity(name);
+            if (reg.Has<TransformComponent>(m_Selected)) {
+                auto tc = reg.Get<TransformComponent>(m_Selected);
+                tc.Translation.x += 1.2f;
+                copy.GetComponent<TransformComponent>() = tc;
+            }
+            if (reg.Has<MeshRendererComponent>(m_Selected)) copy.AddComponent<MeshRendererComponent>(reg.Get<MeshRendererComponent>(m_Selected));
+            if (reg.Has<MaterialComponent>(m_Selected))     copy.AddComponent<MaterialComponent>(reg.Get<MaterialComponent>(m_Selected));
+            m_Selected = copy.GetID();
+        }
     }
     ImGui::Separator();
 

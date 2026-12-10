@@ -90,11 +90,17 @@ namespace LAEEB {
         void DrawShadow(const std::string& meshName, const glm::mat4& model);
         void EndShadowPass();
 
+        // Fullscreen atmospheric sky gradient + sun disc
+        void DrawSky(const glm::mat4& viewProj);
+
         void Draw(const std::string& meshName,
                   const glm::mat4& model,
                   const glm::vec4& color,
                   const glm::mat4& viewProj,
-                  float elapsedTime = 0.0f);
+                  float elapsedTime = 0.0f,
+                  float metallic = 0.08f,
+                  float roughnessOverride = -1.0f,
+                  float emissive = 0.0f);
 
         uint32_t GetDrawCallCount() const { return m_DrawCallsThisFrame; }
         void ResetFrameStats() { m_DrawCallsThisFrame = 0; }
@@ -120,6 +126,12 @@ namespace LAEEB {
         Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_ShadowSRV;
         Microsoft::WRL::ComPtr<ID3D11SamplerState>       m_ShadowSampler;
         glm::mat4 m_LightViewProj{ 1.0f };
+
+        // Atmospheric Sky pipeline
+        Microsoft::WRL::ComPtr<ID3D11VertexShader>      m_SkyVS;
+        Microsoft::WRL::ComPtr<ID3D11PixelShader>       m_SkyPS;
+        Microsoft::WRL::ComPtr<ID3D11Buffer>            m_SkyCB;
+        Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_SkyDepthState;
 
         std::unordered_map<std::string, DX11GPUMesh> m_Meshes;
 

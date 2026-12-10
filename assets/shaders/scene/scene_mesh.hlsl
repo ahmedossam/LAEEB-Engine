@@ -1,5 +1,6 @@
 // LAEEB Engine — Default DirectX 11 Scene Shader (HLSL SM 5.0)
-// Live-editable in the Shader Workbench (Press Compile & Apply / F5)
+// Cook-Torrance GGX PBR + 2048px Soft PCF Shadows + Dynamic Fire Point Light
+// + Atmospheric Horizon Fog + ACES Filmic Tone Mapping
 //
 // Reflected Workbench Controls:
 // [UIGroup("Lighting & Material")]
@@ -8,7 +9,7 @@
 // [UIRange(0.2, 5.0)]
 // float lightIntensity = 2.0;
 // [UIRange(0.05, 1.0)]
-// float roughness = 0.5;
+// float roughness = 0.45;
 
 cbuffer SceneConstants : register(b0) {
     float4x4 ViewProj;
@@ -22,8 +23,8 @@ cbuffer SceneConstants : register(b0) {
     float4   PointLightColorInt;     // xyz = fire light RGB, w = intensity
 };
 
-Texture2D<float>          ShadowMap     : register(t0);
-SamplerComparisonState    ShadowSampler : register(s0);
+Texture2D<float>       ShadowMap     : register(t0);
+SamplerComparisonState ShadowSampler : register(s0);
 
 struct VSInput {
     float3 Position : POSITION;
@@ -38,6 +39,8 @@ struct PSInput {
     float2 UV       : TEXCOORD2;
     float4 LightPos : TEXCOORD3;
 };
+
+static const float PI = 3.14159265359f;
 
 PSInput VSMain(VSInput input) {
     PSInput output;
@@ -56,7 +59,7 @@ float ComputeShadowPCF(float4 lightSpacePos, float ndl) {
     if (uv.x < 0.0f || uv.x > 1.0f || uv.y < 0.0f || uv.y > 1.0f || proj.z > 1.0f) {
         return 1.0f;
     }
-    float bias = max(0.0015f * (1.0f - ndl), 0.0005f);
+    float bias = max(0.0014f * (1.0f - ndl), 0.0004f);
     float texel = 1.0f / 2048.0f;
     float sum = 0.0f;
     [unroll]
@@ -66,69 +69,110 @@ float ComputeShadowPCF(float4 lightSpacePos, float ndl) {
             sum += ShadowMap.SampleCmpLevelZero(ShadowSampler, uv + float2(x, y) * texel, proj.z - bias);
         }
     }
-    return lerp(0.32f, 1.0f, sum / 9.0f);
+    return lerp(0.26f, 1.0f, sum / 9.0f);
+}
+
+float DistributionGGX(float ndh, float roughness) {
+    float a  = roughness * roughness;
+    float a2 = a * a;
+    float d  = (ndh * ndh) * (a2 - 1.0f) + 1.0f;
+    return a2 / max(PI * d * d, 1e-5f);
+}
+
+float GeometrySchlickGGX(float ndv, float roughness) {
+    float r = roughness + 1.0f;
+    float k = (r * r) / 8.0f;
+    return ndv / max(ndv * (1.0f - k) + k, 1e-5f);
+}
+
+float3 FresnelSchlick(float cosTheta, float3 F0) {
+    return F0 + (1.0f - F0) * pow(saturate(1.0f - cosTheta), 5.0f);
+}
+
+float3 EvalPBR(float3 N, float3 V, float3 L, float3 albedo, float roughness, float metallic, float3 radiance) {
+    float3 H   = normalize(V + L);
+    float  ndl = max(dot(N, L), 0.0f);
+    float  ndv = max(dot(N, V), 0.001f);
+    float  ndh = max(dot(N, H), 0.0f);
+    float  vdh = max(dot(V, H), 0.0f);
+
+    float3 F0  = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metallic);
+    float  NDF = DistributionGGX(ndh, roughness);
+    float  G   = GeometrySchlickGGX(ndv, roughness) * GeometrySchlickGGX(ndl, roughness);
+    float3 F   = FresnelSchlick(vdh, F0);
+
+    float3 spec = (NDF * G * F) / max(4.0f * ndv * ndl, 1e-4f);
+    float3 kD   = (1.0f - F) * (1.0f - metallic);
+    return (kD * albedo / PI + spec) * radiance * ndl;
+}
+
+float3 ACESFilm(float3 x) {
+    const float a = 2.51f, b = 0.03f, c = 2.43f, d = 0.59f, e = 0.14f;
+    return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
 }
 
 float4 PSMain(PSInput input) : SV_TARGET {
     float3 N = normalize(input.Normal);
     float3 L = normalize(-LightDirAndIntensity.xyz);
     float3 V = normalize(CameraPosAndRoughness.xyz - input.WorldPos);
-    float3 H = normalize(L + V);
 
-    float ndl         = max(dot(N, L), 0.0f);
-    float halfLambert = ndl * 0.5f + 0.5f;
-    float roughness   = clamp(CameraPosAndRoughness.w, 0.05f, 1.0f);
-    float lightScale  = LightDirAndIntensity.w * 0.5f;
-    float density     = max(ArtisticParams.x, 0.1f);
-    int   styleMode   = (int)(ArtisticParams.y + 0.5f);
+    float  ndl       = max(dot(N, L), 0.0f);
+    float  roughness = clamp(CameraPosAndRoughness.w, 0.06f, 1.0f);
+    float  metallic  = clamp(ArtisticParams.z, 0.0f, 1.0f);
+    float  density   = max(ArtisticParams.x, 0.1f);
+    int    styleMode = (int)(ArtisticParams.y + 0.5f);
 
-    // Specular highlight (Blinn-Phong)
-    float specPower = lerp(96.0f, 8.0f, roughness);
-    float spec      = pow(max(dot(N, H), 0.0f), specPower) * (1.0f - roughness) * 0.5f;
+    float3 albedo = Color.rgb * density;
+    float  shadow = ComputeShadowPCF(input.LightPos, ndl);
 
-    // Subtle rim light for strong silhouette readability
-    float rim = pow(1.0f - max(dot(N, V), 0.0f), 3.0f) * 0.22f;
-
-    float shadowFactor = ComputeShadowPCF(input.LightPos, ndl);
-
-    // Dynamic Fire / Point Light contribution (illuminates floor, cubes & humanoids!)
-    float3 pointContrib = float3(0.0f, 0.0f, 0.0f);
+    // Dynamic Fire / Point Light
+    float3 pointPBR = float3(0.0f, 0.0f, 0.0f);
     if (PointLightColorInt.w > 0.01f && PointLightPosRadius.w > 0.1f) {
         float3 toP   = PointLightPosRadius.xyz - input.WorldPos;
         float  dist  = length(toP);
         float3 Lp    = toP / max(dist, 1e-4f);
         float  atten = saturate(1.0f - dist / PointLightPosRadius.w);
         atten       *= atten;
-        float  pNdl  = max(dot(N, Lp), 0.0f);
-        float3 Hp    = normalize(Lp + V);
-        float  pSpec = pow(max(dot(N, Hp), 0.0f), specPower) * (1.0f - roughness) * 0.6f;
-        pointContrib = (Color.rgb * pNdl + float3(pSpec, pSpec, pSpec)) * PointLightColorInt.rgb * PointLightColorInt.w * atten;
+        float3 pRad  = PointLightColorInt.rgb * PointLightColorInt.w * atten * 2.2f;
+        pointPBR     = EvalPBR(N, V, Lp, albedo, roughness, metallic, pRad);
     }
 
-    float3 baseColor = Color.rgb * density;
-    float3 finalColor = baseColor;
-
+    float3 finalColor = albedo;
     if (styleMode == 1) {
-        // Cel / Toon Shading
-        float bands = floor(ndl * shadowFactor * 4.0f) / 4.0f;
-        float celSpec = step(0.55f, spec) * 0.35f * shadowFactor;
-        finalColor = baseColor * (0.28f + bands * 0.72f * lightScale) + celSpec + rim * 0.6f + pointContrib * 0.85f;
+        // Cel / Anime Toon Shading
+        float bands = floor(ndl * shadow * 4.0f) / 4.0f;
+        float rim   = step(0.68f, 1.0f - max(dot(N, V), 0.0f)) * 0.35f;
+        finalColor  = albedo * (0.25f + bands * 0.85f * LightDirAndIntensity.w * 0.5f) + pointPBR * 0.7f + albedo * rim;
     } else if (styleMode == 3) {
         // Ink / Technical Illustration
-        float edge = step(0.72f, 1.0f - max(dot(N, V), 0.0f));
-        float hatch = step(0.35f, halfLambert * shadowFactor);
-        finalColor = lerp(baseColor * (0.2f + 0.8f * hatch) + pointContrib * 0.5f, float3(0.05f, 0.05f, 0.07f), edge);
+        float edge  = step(0.72f, 1.0f - max(dot(N, V), 0.0f));
+        float hatch = step(0.32f, (ndl * 0.5f + 0.5f) * shadow);
+        finalColor  = lerp(albedo * (0.18f + 0.82f * hatch) + pointPBR * 0.45f, float3(0.04f, 0.04f, 0.06f), edge);
     } else {
-        // Realistic PBR-lite + Hemisphere Ambient + Soft PCF Shadows + Dynamic Fire Light
-        float3 skyAmbient    = float3(0.16f, 0.20f, 0.28f);
-        float3 groundAmbient = float3(0.08f, 0.07f, 0.06f);
-        float3 ambient       = lerp(groundAmbient, skyAmbient, N.y * 0.5f + 0.5f);
-        finalColor = baseColor * (ambient + halfLambert * 0.85f * lightScale * shadowFactor)
-                   + float3(spec, spec, spec) * lightScale * shadowFactor
-                   + pointContrib
-                   + baseColor * rim
-                   + baseColor * ArtisticParams.w;
+        // Realistic Cook-Torrance GGX PBR + Hemisphere Sky/Ground IBL Approximation
+        float3 sunRad = float3(1.00f, 0.96f, 0.88f) * LightDirAndIntensity.w * 1.15f;
+        float3 dirPBR = EvalPBR(N, V, L, albedo, roughness, metallic, sunRad) * shadow;
+
+        float3 skyAmb    = float3(0.14f, 0.20f, 0.32f);
+        float3 groundAmb = float3(0.07f, 0.06f, 0.05f);
+        float3 ambient   = lerp(groundAmb, skyAmb, N.y * 0.5f + 0.5f) * albedo * (1.0f - metallic * 0.65f);
+
+        // Subtle sky reflection fresnel for metallic surfaces
+        float3 R = reflect(-V, N);
+        float3 envReflect = lerp(groundAmb, skyAmb * 1.6f, saturate(R.y * 0.5f + 0.5f));
+        float3 F0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metallic);
+        float3 envSpec = envReflect * FresnelSchlick(max(dot(N, V), 0.0f), F0) * (1.0f - roughness) * 0.55f;
+
+        finalColor = ambient + dirPBR + pointPBR + envSpec + albedo * ArtisticParams.w;
     }
 
-    return float4(saturate(finalColor), Color.a);
+    // Distance atmospheric horizon fog (blends floor edges smoothly into sky)
+    float distCam = length(CameraPosAndRoughness.xyz - input.WorldPos);
+    float fogAmt  = saturate((distCam - 14.0f) / 38.0f);
+    float3 fogCol = float3(0.09f, 0.12f, 0.18f);
+    finalColor    = lerp(finalColor, fogCol, fogAmt * fogAmt);
+
+    // ACES Filmic Tone Mapping
+    finalColor = ACESFilm(finalColor);
+    return float4(finalColor, Color.a);
 }

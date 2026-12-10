@@ -132,6 +132,32 @@ float4 PSMain(PSInput input) : SV_TARGET {
         ssDesc.BorderColor[0] = 1.0f;
         ssDesc.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
         m_Device->CreateSamplerState(&ssDesc, m_ShadowSampler.GetAddressOf());
+
+        // Atmospheric Sky pipeline
+        struct alignas(16) SkyCB { glm::mat4 InvVP; glm::vec4 CamPos; glm::vec4 SunDir; };
+        D3D11_BUFFER_DESC skyCbDesc{};
+        skyCbDesc.ByteWidth      = sizeof(SkyCB);
+        skyCbDesc.Usage          = D3D11_USAGE_DYNAMIC;
+        skyCbDesc.BindFlags      = D3D11_BIND_CONSTANT_BUFFER;
+        skyCbDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        m_Device->CreateBuffer(&skyCbDesc, nullptr, m_SkyCB.GetAddressOf());
+
+        D3D11_DEPTH_STENCIL_DESC skyDs{};
+        skyDs.DepthEnable    = FALSE;
+        skyDs.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        m_Device->CreateDepthStencilState(&skyDs, m_SkyDepthState.GetAddressOf());
+
+        std::ifstream skyIn("assets/shaders/scene/sky.hlsl");
+        if (skyIn.is_open()) {
+            std::stringstream skySS;
+            skySS << skyIn.rdbuf();
+            auto svs = ShaderCompiler::CompileHLSL(skySS.str(), ShaderStage::Vertex,   "VSMain", "sky.hlsl");
+            auto sps = ShaderCompiler::CompileHLSL(skySS.str(), ShaderStage::Fragment, "PSMain", "sky.hlsl");
+            if (svs.Success && sps.Success) {
+                m_Device->CreateVertexShader(svs.Dxil.data(), svs.Dxil.size(), nullptr, m_SkyVS.GetAddressOf());
+                m_Device->CreatePixelShader(sps.Dxil.data(), sps.Dxil.size(), nullptr, m_SkyPS.GetAddressOf());
+            }
+        }
     }
 
     void DX11SceneRenderer::LoadDefaultShader() {
@@ -299,11 +325,37 @@ float4 PSMain(PSInput input) : SV_TARGET {
         m_Context->OMSetRenderTargets(0, nullptr, nullptr);
     }
 
+    void DX11SceneRenderer::DrawSky(const glm::mat4& viewProj) {
+        if (!m_Context || !m_SkyVS || !m_SkyPS || !m_SkyCB) return;
+        struct alignas(16) SkyCB { glm::mat4 InvVP; glm::vec4 CamPos; glm::vec4 SunDir; };
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (SUCCEEDED(m_Context->Map(m_SkyCB.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            SkyCB cb{};
+            cb.InvVP  = glm::inverse(viewProj);
+            cb.CamPos = glm::vec4(m_CameraPos, 1.0f);
+            cb.SunDir = glm::vec4(m_LightDir, m_LightIntensity);
+            std::memcpy(mapped.pData, &cb, sizeof(cb));
+            m_Context->Unmap(m_SkyCB.Get(), 0);
+        }
+        ID3D11Buffer* cb = m_SkyCB.Get();
+        m_Context->IASetInputLayout(nullptr);
+        m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        m_Context->VSSetShader(m_SkyVS.Get(), nullptr, 0);
+        m_Context->PSSetShader(m_SkyPS.Get(), nullptr, 0);
+        m_Context->PSSetConstantBuffers(0, 1, &cb);
+        m_Context->RSSetState(m_RasterizerSolid.Get());
+        m_Context->OMSetDepthStencilState(m_SkyDepthState.Get(), 0);
+        m_Context->Draw(3, 0);
+    }
+
     void DX11SceneRenderer::Draw(const std::string& meshName,
                                  const glm::mat4& model,
                                  const glm::vec4& color,
                                  const glm::mat4& viewProj,
-                                 float elapsedTime) {
+                                 float /*elapsedTime*/,
+                                 float metallic,
+                                 float roughnessOverride,
+                                 float emissive) {
         if (!m_Context || !m_VertexShader || !m_PixelShader || !m_InputLayout) return;
 
         auto it = m_Meshes.find(meshName);
@@ -319,8 +371,8 @@ float4 PSMain(PSInput input) : SV_TARGET {
             cb.LightViewProj         = m_LightViewProj;
             cb.Color                 = color;
             cb.LightDirAndIntensity  = glm::vec4(m_LightDir, m_LightIntensity);
-            cb.CameraPosAndRoughness = glm::vec4(m_CameraPos, m_Roughness);
-            cb.ArtisticParams        = glm::vec4(m_DensityScale, static_cast<float>(m_StyleMode), m_OutlineWidth, 0.0f);
+            cb.CameraPosAndRoughness = glm::vec4(m_CameraPos, roughnessOverride >= 0.0f ? roughnessOverride : m_Roughness);
+            cb.ArtisticParams        = glm::vec4(m_DensityScale, static_cast<float>(m_StyleMode), metallic, emissive);
             cb.PointLightPosRadius   = m_PointLightPosRadius;
             cb.PointLightColorInt    = m_PointLightColorInt;
             std::memcpy(mapped.pData, &cb, sizeof(cb));

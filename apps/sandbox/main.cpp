@@ -13,6 +13,8 @@
 #include "engine/renderer/backend/dx11/DX11OffscreenViewport.h"
 #include "engine/renderer/backend/dx11/DX11SceneRenderer.h"
 #include "engine/renderer/backend/dx11/DX11PyroRenderer.h"
+#include "engine/renderer/backend/dx11/DX11ParticleRenderer.h"
+#include "engine/assets/ObjLoader.h"
 #include "engine/renderer/RenderGraph.h"
 #include "engine/renderer/StyleProfile.h"
 
@@ -98,6 +100,13 @@ protected:
             64
         );
 
+        // --- GPU 3D Glowing Fire Embers & Sparks -----------------------------
+        m_ParticleRenderer = std::make_unique<LAEEB::DX11ParticleRenderer>(
+            m_Renderer->GetDevice(),
+            m_Renderer->GetDeviceContext(),
+            512
+        );
+
         // --- Orbit Camera (DirectX 11 NDC, no Y flip) ------------------------
         m_Camera = std::make_unique<LAEEB::OrbitCamera>();
         m_Camera->SetFlipY(false);
@@ -110,12 +119,24 @@ protected:
 
         // --- Editor Panels ---------------------------------------------------
         m_HierarchyPanel = std::make_unique<LAEEB::Editor::HierarchyPanel>(m_Scene);
+        m_HierarchyPanel->SetOnImportObj([this](const std::string& path, std::string& outKey) -> bool {
+            LAEEB::MeshData mesh;
+            std::string err;
+            if (!LAEEB::ObjLoader::Load(path, mesh, &err)) {
+                LAEEB_LOG_WARN(err);
+                return false;
+            }
+            outKey = std::filesystem::path(path).stem().string();
+            if (m_SceneRenderer) m_SceneRenderer->RegisterMesh(outKey, mesh);
+            return true;
+        });
         m_InspectorPanel = std::make_unique<LAEEB::Editor::InspectorPanel>(m_Scene);
         m_ViewportPanel  = std::make_unique<LAEEB::Editor::ViewportPanel>(
             m_Offscreen.get(), m_SceneRenderer.get(), m_Camera.get()
         );
         m_ViewportPanel->SetActiveScene(m_Scene);
         m_ViewportPanel->SetPyroRenderer(m_PyroRenderer.get());
+        m_ViewportPanel->SetParticleRenderer(m_ParticleRenderer.get());
         m_ViewportPanel->SetGpuName(m_Renderer->GetAdapterName());
         m_ViewportPanel->SetOnEntitySelected([this](LAEEB::EntityID id) {
             if (m_HierarchyPanel) m_HierarchyPanel->SetSelected(id);
@@ -155,6 +176,18 @@ protected:
             }
         };
         m_RenderGraph->AddPass(std::move(pyroPass));
+
+        LAEEB::RenderGraphPass particlePass;
+        particlePass.Name        = "GPU Particle Pass (DX11 Embers & Sparks)";
+        particlePass.Type        = LAEEB::PassType::Raster;
+        particlePass.Description = "Instanced 3D camera-facing additive ember billboards swirled by Pyro turbulence & wind.";
+        particlePass.ShaderName  = "assets/shaders/particles/particles_dx11.hlsl";
+        particlePass.Inputs      = { "Viewport Depth (D32_FLOAT)", "Particle StructuredBuffer (512)" };
+        particlePass.Outputs     = { "Viewport Color (Additive Glow)" };
+        particlePass.ExecuteFn   = [this]() {
+            if (m_ViewportPanel) m_ViewportPanel->OnRenderParticles();
+        };
+        m_RenderGraph->AddPass(std::move(particlePass));
 
         m_ConsolePanel     = std::make_unique<LAEEB::Editor::ConsolePanel>();
         m_PerformancePanel = std::make_unique<LAEEB::Editor::PerformancePanel>();
@@ -340,6 +373,10 @@ protected:
             }
         }
 
+        if (m_ParticleRenderer && m_ParticleRenderer->IsReady()) {
+            glm::vec3 wind = m_PyroRenderer ? m_PyroRenderer->GetSimSettings().Wind : glm::vec3(0.0f);
+            m_ParticleRenderer->Update(deltaTime, wind);
+        }
         if (m_PyroLabPanel) m_PyroLabPanel->OnUpdate(deltaTime);
         if (m_MAgArROPanel) m_MAgArROPanel->OnUpdate(deltaTime);
     }
@@ -415,6 +452,7 @@ protected:
         m_PerformancePanel.reset();
         m_RenderGraphPanel.reset();
         m_EditorLayout.reset();
+        m_ParticleRenderer.reset();
         m_PyroRenderer.reset();
         m_SceneRenderer.reset();
         m_Offscreen.reset();
@@ -438,10 +476,12 @@ private:
 
         auto cube = m_Scene->CreateEntity("Cube");
         cube.AddComponent<LAEEB::MeshRendererComponent>("cube");
+        cube.AddComponent<LAEEB::MaterialComponent>(glm::vec4(0.90f, 0.48f, 0.22f, 1.0f), 0.35f, 0.45f);
         cube.GetComponent<LAEEB::TransformComponent>().Translation = { -2.2f, 0.5f, 0.0f };
 
         auto sphere = m_Scene->CreateEntity("Sphere");
         sphere.AddComponent<LAEEB::MeshRendererComponent>("sphere");
+        sphere.AddComponent<LAEEB::MaterialComponent>(glm::vec4(0.28f, 0.62f, 0.94f, 1.0f), 0.22f, 0.72f);
         sphere.GetComponent<LAEEB::TransformComponent>().Translation = { 2.2f, 0.5f, 0.0f };
 
         auto cloud = m_Scene->CreateEntity("PyroCloudVolume");
@@ -486,6 +526,7 @@ private:
     std::unique_ptr<LAEEB::DX11OffscreenViewport> m_Offscreen;
     std::unique_ptr<LAEEB::DX11SceneRenderer>     m_SceneRenderer;
     std::unique_ptr<LAEEB::DX11PyroRenderer>      m_PyroRenderer;
+    std::unique_ptr<LAEEB::DX11ParticleRenderer>  m_ParticleRenderer;
     std::unique_ptr<LAEEB::OrbitCamera>           m_Camera;
     std::unique_ptr<LAEEB::RenderGraph>           m_RenderGraph;
     std::shared_ptr<LAEEB::Scene>                 m_Scene;
