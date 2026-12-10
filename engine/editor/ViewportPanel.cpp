@@ -347,11 +347,26 @@ void ViewportPanel::DrawUI() {
             avail
         );
 
-        // Keyboard shortcuts for Gizmo mode when editing (W=Move, E=Rotate, R=Scale)
+        // Keyboard shortcuts when editing: W/E/R gizmos, F to Focus selected entity, RMB+WASD/QE fly camera
         if (m_Hovered && (!m_Game || !m_Game->IsActive())) {
-            if (ImGui::IsKeyPressed(ImGuiKey_W)) m_GizmoMode = 0;
-            if (ImGui::IsKeyPressed(ImGuiKey_E)) m_GizmoMode = 1;
-            if (ImGui::IsKeyPressed(ImGuiKey_R)) m_GizmoMode = 2;
+            if (ImGui::IsMouseDown(1) && m_Camera) {
+                float fwd = (ImGui::IsKeyDown(ImGuiKey_W) ? 1.0f : 0.0f) - (ImGui::IsKeyDown(ImGuiKey_S) ? 1.0f : 0.0f);
+                float rgt = (ImGui::IsKeyDown(ImGuiKey_D) ? 1.0f : 0.0f) - (ImGui::IsKeyDown(ImGuiKey_A) ? 1.0f : 0.0f);
+                float up  = (ImGui::IsKeyDown(ImGuiKey_E) ? 1.0f : 0.0f) - (ImGui::IsKeyDown(ImGuiKey_Q) ? 1.0f : 0.0f);
+                if (fwd != 0.0f || rgt != 0.0f || up != 0.0f) {
+                    m_Camera->FlyMove(fwd, rgt, up, ImGui::GetIO().DeltaTime);
+                }
+            } else {
+                if (ImGui::IsKeyPressed(ImGuiKey_W)) m_GizmoMode = 0;
+                if (ImGui::IsKeyPressed(ImGuiKey_E)) m_GizmoMode = 1;
+                if (ImGui::IsKeyPressed(ImGuiKey_R)) m_GizmoMode = 2;
+                if (ImGui::IsKeyPressed(ImGuiKey_F) && m_EcsScene && m_SelectedEntity != NullEntity && m_Camera) {
+                    auto& reg = m_EcsScene->GetRegistry();
+                    if (reg.Has<TransformComponent>(m_SelectedEntity)) {
+                        m_Camera->FocusOn(reg.Get<TransformComponent>(m_SelectedEntity).Translation, 4.5f);
+                    }
+                }
+            }
         }
 
         // --- Interactive 3D Move / Rotate / Scale Gizmo for Selected Entity ---

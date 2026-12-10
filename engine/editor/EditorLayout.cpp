@@ -163,13 +163,13 @@ void EditorLayout::DrawAboutModal() {
     }
 
     if (ImGui::BeginPopupModal("About LAEEB Engine", &m_ShowAboutModal, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextColored(ImVec4(0.3f, 0.7f, 1.0f, 1.0f), "LAEEB Engine");
-        ImGui::Text("Real-Time 3D Graphics Workbench & Learning-First Game Engine");
+        ImGui::TextColored(ImVec4(0.3f, 0.8f, 1.0f, 1.0f), "LAEEB Engine v1.0.0");
+        ImGui::Text("Real-Time 3D Game Engine, Volumetrics & Neural Motion Lab");
         ImGui::Separator();
-        ImGui::Text("Backend: DirectX 11 + HLSL SM 5.0 (Optional Vulkan/Slang)");
-        ImGui::Text("Architecture: Entity-Component-System (ECS) + RenderGraph");
-        ImGui::Text("Simulation: 60Hz Fixed-Step Core + Pyro Lab");
-        ImGui::Text("Editor: ImGui Docking System (Pro Dark Theme)");
+        ImGui::Text("Renderer: DirectX 11 + HLSL SM 5.0 (GGX PBR, ACES, 2048px Shadows, Sky)");
+        ImGui::Text("VFX: GPU 3D Pyro Fluid Compute + Volumetric Raymarching + Embers");
+        ImGui::Text("AI & Simulation: Shared Neural Motion (PD + C++ MLP) & MAgArRO");
+        ImGui::Text("Editor: Pro Dark Docking UI, 3D Gizmos, Fly Camera, Scene Save/Load");
         ImGui::Separator();
         ImGui::Spacing();
 

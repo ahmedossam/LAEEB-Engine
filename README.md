@@ -1,12 +1,11 @@
-# LAEEB Engine
+# LAEEB Engine v1.0
 
-> **A Learning-First 3D Game Engine, Real-Time GPU Volumetrics Lab, Shared Neural Motion Sandbox, and Multi-Agent AI Rendering Workbench — built in Modern C++20 & DirectX 11 / HLSL.**
+> **A Simple Real-Time 3D Game Engine, GPU Volumetrics Lab, Shared Neural Motion Sandbox, and Multi-Agent AI Rendering Workbench — built in Modern C++20 & DirectX 11 / HLSL.**
 
+[![Release](https://img.shields.io/badge/Release-v1.0.0-2EA8D6?style=flat-square)](https://github.com/ahmedossam/LAEEB-Engine/releases)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square&logo=cplusplus)](https://isocpp.org/)
 [![DirectX 11](https://img.shields.io/badge/Graphics-DirectX%2011%20%2B%20HLSL-107C10?style=flat-square)](https://learn.microsoft.com/en-us/windows/win32/direct3d11/atoc-dx-graphics-direct3d-11)
-[![Optional Vulkan/Slang](https://img.shields.io/badge/Optional-Vulkan%20%2B%20Slang-AC162C?style=flat-square)](https://shader-slang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square)](#quick-start-windows)
-[![Status](https://img.shields.io/badge/Status-Active%20Development-2EA8D6?style=flat-square)](#coming-soon--roadmap)
 
 ---
 
@@ -84,9 +83,9 @@ git clone https://github.com/ahmedossam/LAEEB-Engine.git
 cd LAEEB-Engine
 
 cmake -S . -B build-dx11 -DLAEEB_ENABLE_DX11=ON -DLAEEB_ENABLE_VULKAN=OFF
-cmake --build build-dx11 --config Debug --target sandbox
+cmake --build build-dx11 --config Release --target sandbox
 
-.\build-dx11\Debug\LAEEB-Engine.exe
+.\build-dx11\Release\LAEEB-Engine.exe
 ```
 
 ### Optional: Train & Export the Shared Neural Motion ONNX Policy

@@ -1,5 +1,6 @@
 #include "SceneSerializer.h"
 #include "engine/scene/Components.h"
+#include "engine/scene/PyroVolumeComponent.h"
 #include "engine/core/Log.h"
 
 #include <nlohmann/json.hpp>
@@ -76,6 +77,35 @@ bool SceneSerializer::Serialize(const std::string& filepath) {
                     { "FarClip",     cc.FarClip },
                     { "AspectRatio", cc.AspectRatio },
                     { "Primary",     cc.Primary }
+                };
+            }
+
+            // Material
+            if (reg.Has<MaterialComponent>(id)) {
+                const auto& mat = reg.Get<MaterialComponent>(id);
+                entityObj["Material"] = {
+                    { "Albedo",   { mat.AlbedoColor.x, mat.AlbedoColor.y, mat.AlbedoColor.z, mat.AlbedoColor.w } },
+                    { "Metallic", mat.Metallic },
+                    { "Roughness", mat.Roughness },
+                    { "Emissive", mat.EmissiveStrength }
+                };
+            }
+
+            // PyroVolume
+            if (reg.Has<PyroVolumeComponent>(id)) {
+                const auto& pvc = reg.Get<PyroVolumeComponent>(id);
+                entityObj["PyroVolume"] = {
+                    { "BoxMin",           { pvc.BoxMin.x, pvc.BoxMin.y, pvc.BoxMin.z } },
+                    { "BoxMax",           { pvc.BoxMax.x, pvc.BoxMax.y, pvc.BoxMax.z } },
+                    { "DensityScale",     pvc.DensityScale },
+                    { "TemperatureScale", pvc.TemperatureScale },
+                    { "EmitterMode",      static_cast<int>(pvc.EmitterMode) },
+                    { "EmitterLocalPos",  { pvc.EmitterLocalPos.x, pvc.EmitterLocalPos.y, pvc.EmitterLocalPos.z } },
+                    { "EmitDirection",    { pvc.EmitDirection.x, pvc.EmitDirection.y, pvc.EmitDirection.z } },
+                    { "JetSpeed",         pvc.JetSpeed },
+                    { "Wind",             { pvc.Wind.x, pvc.Wind.y, pvc.Wind.z } },
+                    { "ContinuousEmit",   pvc.ContinuousEmit },
+                    { "Style",            static_cast<int>(pvc.Style) }
                 };
             }
 
@@ -167,6 +197,33 @@ bool SceneSerializer::Deserialize(const std::string& filepath) {
             cc.FarClip     = c.value("FarClip", 1000.0f);
             cc.AspectRatio = c.value("AspectRatio", 1.777f);
             cc.Primary     = c.value("Primary", true);
+        }
+
+        if (entityJson.contains("Material")) {
+            const auto& m = entityJson["Material"];
+            auto& mat = entity.AddComponent<MaterialComponent>();
+            if (m.contains("Albedo")) {
+                mat.AlbedoColor = { m["Albedo"][0], m["Albedo"][1], m["Albedo"][2], m["Albedo"][3] };
+            }
+            mat.Metallic         = m.value("Metallic", 0.05f);
+            mat.Roughness        = m.value("Roughness", 0.45f);
+            mat.EmissiveStrength = m.value("Emissive", 0.0f);
+        }
+
+        if (entityJson.contains("PyroVolume")) {
+            const auto& p = entityJson["PyroVolume"];
+            auto& pvc = entity.AddComponent<PyroVolumeComponent>();
+            if (p.contains("BoxMin"))          pvc.BoxMin          = { p["BoxMin"][0], p["BoxMin"][1], p["BoxMin"][2] };
+            if (p.contains("BoxMax"))          pvc.BoxMax          = { p["BoxMax"][0], p["BoxMax"][1], p["BoxMax"][2] };
+            if (p.contains("EmitterLocalPos")) pvc.EmitterLocalPos = { p["EmitterLocalPos"][0], p["EmitterLocalPos"][1], p["EmitterLocalPos"][2] };
+            if (p.contains("EmitDirection"))   pvc.EmitDirection   = { p["EmitDirection"][0], p["EmitDirection"][1], p["EmitDirection"][2] };
+            if (p.contains("Wind"))            pvc.Wind            = { p["Wind"][0], p["Wind"][1], p["Wind"][2] };
+            pvc.DensityScale     = p.value("DensityScale", 1.6f);
+            pvc.TemperatureScale = p.value("TemperatureScale", 1.2f);
+            pvc.EmitterMode      = static_cast<PyroEmitterMode>(p.value("EmitterMode", 0));
+            pvc.JetSpeed         = p.value("JetSpeed", 2.8f);
+            pvc.ContinuousEmit   = p.value("ContinuousEmit", true);
+            pvc.Style            = static_cast<PyroVolumeStyle>(p.value("Style", 0));
         }
     }
 

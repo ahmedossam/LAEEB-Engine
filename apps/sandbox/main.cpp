@@ -57,7 +57,7 @@
 
 class SandboxApp : public LAEEB::Application {
 public:
-    SandboxApp() : LAEEB::Application("LAEEB Engine - DirectX 11 + HLSL Workbench") {}
+    SandboxApp() : LAEEB::Application("LAEEB Engine v1.0 - Real-Time 3D Engine (DX11 + HLSL)") {}
 
 protected:
     void OnInit() override {
@@ -392,6 +392,13 @@ protected:
         // 2. Bind swapchain backbuffer and draw ImGui Editor UI
         m_Renderer->BeginFrame(0.06f, 0.07f, 0.09f, 1.0f);
         LAEEB::ImGuiLayer::Begin();
+
+        // Global Editor Shortcuts (Ctrl+N, Ctrl+O, Ctrl+S)
+        if (ImGui::GetIO().KeyCtrl) {
+            if (ImGui::IsKeyPressed(ImGuiKey_N)) OnNewScene();
+            if (ImGui::IsKeyPressed(ImGuiKey_O)) OnOpenScene();
+            if (ImGui::IsKeyPressed(ImGuiKey_S)) OnSaveScene();
+        }
 
         m_EditorLayout->BeginDockSpace();
         m_EditorLayout->DrawMenuBar(

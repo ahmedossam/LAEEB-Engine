@@ -30,6 +30,8 @@ public:
     void  SetTarget(const glm::vec3& t) { m_Target = t; }
     void  SetDistance(float d) { m_Distance = d; }
     void  SetFlipY(bool flipY) { m_FlipY = flipY; }
+    void  FocusOn(const glm::vec3& target, float distance = 5.0f) { m_Target = target; m_Distance = distance; }
+    void  FlyMove(float forward, float right, float up, float dt);
     void  Reset() { m_Target = { 0.0f, 0.5f, 0.0f }; m_Distance = 7.0f; m_Yaw = 35.0f; m_Pitch = 22.0f; }
 
 private:

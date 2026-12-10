@@ -59,6 +59,15 @@ void OrbitCamera::OnMouseScroll(float yOffset) {
     m_Distance  = std::clamp(m_Distance, kMinDistance, kMaxDistance);
 }
 
+void OrbitCamera::FlyMove(float forward, float right, float up, float dt) {
+    glm::mat4 view = GetViewMatrix();
+    glm::vec3 camRight   {  view[0][0],  view[1][0],  view[2][0] };
+    glm::vec3 camUp      {  view[0][1],  view[1][1],  view[2][1] };
+    glm::vec3 camForward { -view[0][2], -view[1][2], -view[2][2] };
+    float speed = 6.0f;
+    m_Target += (camForward * forward + camRight * right + camUp * up) * (speed * dt);
+}
+
 glm::vec3 OrbitCamera::GetPosition() const {
     float yawRad   = glm::radians(m_Yaw);
     float pitchRad = glm::radians(m_Pitch);
